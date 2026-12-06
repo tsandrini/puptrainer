@@ -586,8 +586,23 @@ export const en = {
 	},
 	duel: {
 		title: 'Duel',
+		round: (n: number) => `Round ${n}`,
+		versus: 'VS',
+		picture:
+			'What the duel played of this take, as a picture: time runs to the right, pitch and overtones upwards.',
+		crowned: 'A new best voice of this text!',
+		upset: 'An upset: the take that stood lower won.',
+		todayTitle: 'Today',
+		todayHelp: [
+			'A paw for every duel you judge today, up to ten. A few duels every day teach the scores more than many at once, and ten take about five minutes.',
+			'The row starts empty again at midnight.'
+		],
+		today: (done: number, goal: number) => `${done} of ${goal} today`,
+		todayDone: (extra: number) =>
+			extra > 0 ? `Today’s ten are done, and ${extra} more.` : 'Today’s ten are done.',
 		help: [
 			'Two of your takes of the same words, one after the other. Say which voice you like better, or that you hear no difference. Nothing about either is shown until you have chosen: no date, no number.',
+			'While a take plays, the ring around its button dances to the sound: what you see is only what you are hearing. The real picture of each take comes when the cards turn over, so that your ear decides and not your eye.',
 			'Both play equally loud and over the same part of the text. Every answer moves the two takes’ scores. The scores are fitted from all your answers together, so the order you judge in does not matter: 1500 is an average take, and a take 400 points above another is preferred ten times out of eleven.',
 			'A pair you have judged comes back after a week at the earliest. Whether you say the same again shows how steady your ear is.',
 			'Only takes of the same voice, the same text and the same microphone meet: otherwise you would be choosing between sentences or microphones.'
@@ -625,20 +640,19 @@ export const en = {
 		soundFailed: 'A recording of this pair could not be played.',
 		voteFailed: 'Your answer could not be saved. Try again.',
 		retry: 'Try again',
-		session: (count: number) => (count === 1 ? '1 duel this visit' : `${count} duels this visit`),
 		board: {
 			title: 'Best voices',
 			help: [
-				'Your takes of this text by their score, the best first. The number after ± says about how far a score may be off: it shrinks with every duel a take is in.',
+				'Your takes of this text by their score, the best first. After an answer the two takes of the duel are framed in their card’s colour, and a row slides to its new place when the order changes. The number after ± says about how far a score may be off: it shrinks with every duel a take is in.',
 				'A take with fewer than five duels is marked as provisional: its place can still move a lot.'
 			],
 			of: (name: string) => `of ${name}`,
-			rank: '#',
-			take: 'Take',
-			score: 'Score',
-			record: 'W–L–T',
 			recordHint: 'won, lost, no difference',
 			provisional: 'provisional',
+			entered: 'new',
+			best: 'the best so far',
+			up: (places: number) => `up ${places}`,
+			down: (places: number) => `down ${places}`,
 			play: 'Play this take',
 			none: 'No take of this text has been in a duel yet.',
 			lost: 'The scores could not be loaded.'

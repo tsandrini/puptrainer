@@ -620,6 +620,11 @@ try {
 			await page.keyboard.press('ArrowRight');
 			await page.waitForSelector('[data-testid=duel-arena][data-state=revealed]');
 			await page.waitForSelector('[data-testid=duel-rank]');
+			await page.waitForFunction(
+				() => document.querySelectorAll('[data-testid=duel-picture][data-drawn=true]').length === 2
+			);
+			// the cards have turned, the paws have landed, the ladder has settled
+			await page.waitForTimeout(1500);
 		}
 	});
 	await shoot('showcase_record', '/record', {

@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { DuelScored, Ratings, TakeOut } from './api/types.js';
-import { boardOf, later, moved, revealed, REVEALED, share, winner } from './duel.js';
+import {
+	boardOf,
+	champion,
+	doneToday,
+	later,
+	moved,
+	moves,
+	revealed,
+	REVEALED,
+	share,
+	upset,
+	winner
+} from './duel.js';
 
 const duel = (scores: [number, number, number, number]): DuelScored => ({
 	id: 1,
@@ -62,6 +74,34 @@ describe('duels', () => {
 		expect(revealed(one, row('fullness_shift_db'))).toBe(-4.2);
 		expect(revealed(one, row('brightness_pct'))).toBeNull();
 		expect(revealed(take({}), row('pitch_above_220_pct'))).toBeNull();
+	});
+
+	it('calls it an upset when the clearly lower take was preferred', () => {
+		const low = { ...duel([1450, 1520, 1560, 1490]), outcome: 'a' as const };
+		expect(upset(low)).toBe(true);
+		expect(upset({ ...low, outcome: 'b' })).toBe(false);
+		expect(upset({ ...low, outcome: 'tie' })).toBe(false);
+		// close scores are no upset either way
+		expect(upset({ ...duel([1500, 1560, 1520, 1460]), outcome: 'a' })).toBe(false);
+	});
+
+	it('says how many places a take moved, and nothing for a newcomer', () => {
+		const rating = (take_id: string, rank: number) => ({ take_id, rank }) as Ratings['ratings'][0];
+		const before = [rating('x', 1), rating('y', 2), rating('z', 3)];
+		const after = [rating('z', 1), rating('x', 2), rating('y', 3), rating('new', 4)];
+		expect(moves(before, after)).toEqual({ z: 2, x: -1, y: -1 });
+		expect(moves([], after)).toEqual({});
+		expect(champion(after)).toBe('z');
+		expect(champion([])).toBeNull();
+	});
+
+	it('counts the duels of the local day', () => {
+		const now = new Date(2026, 11, 6, 15, 0);
+		const at = (hours: number, day = 6) => ({
+			created_at: new Date(2026, 11, day, hours, 30).toISOString()
+		});
+		expect(doneToday([at(0), at(14), at(23, 5)], now)).toBe(2);
+		expect(doneToday([], now)).toBe(0);
 	});
 
 	it('knows which take was recorded later', () => {

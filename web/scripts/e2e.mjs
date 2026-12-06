@@ -1814,6 +1814,10 @@ try {
 	check(
 		'a duel shows two cards and nothing about either take',
 		(await count(page, '[data-testid=duel-card]')) === 2 &&
+			(await count(page, '[data-testid=duel-ring]')) === 2 &&
+			(await count(page, '[data-testid=duel-picture]')) === 0 &&
+			(await text(page, '[data-testid=duel-round]')) === 'Round 1' &&
+			(await page.getAttribute('[data-testid=duel-today]', 'data-done')) === '0' &&
 			(await count(page, '[data-testid=duel-reveal]')) === 0 &&
 			!/\d{4}/.test(await text(page, '[data-testid=duel-arena]'))
 	);
@@ -1832,6 +1836,11 @@ try {
 		(await plays.nth(0).getAttribute('data-sounding')) === 'false' &&
 			(await plays.nth(1).getAttribute('data-heard')) === 'true'
 	);
+	check(
+		'the ring of the take that plays is the one that moves',
+		(await page.getAttribute('[data-side=a] [data-testid=duel-ring]', 'data-active')) === 'false' &&
+			(await page.getAttribute('[data-side=b] [data-testid=duel-ring]', 'data-active')) === 'true'
+	);
 	await page.keyboard.press('ArrowLeft');
 	await revealed();
 	const firstScores = await page.locator('[data-testid=duel-score]').allInnerTexts();
@@ -1843,7 +1852,41 @@ try {
 			/−\d+ points/.test(firstScores[1]),
 		firstScores.join(' | ').replace(/\s+/g, ' ')
 	);
+	await page.waitForFunction(
+		() => document.querySelectorAll('[data-testid=duel-picture][data-drawn=true]').length === 2
+	);
+	// NOTE: a card that leans or is scaled has matrix(a, b, …) with b other than 0 or a other than 1
+	const straight = () =>
+		page.locator('[data-testid=duel-card]').evaluateAll((cards) =>
+			cards.every((card) => {
+				const [a, b] = getComputedStyle(card)
+					.transform.replace(/^matrix\(|\)$/g, '')
+					.split(',')
+					.map(Number);
+				return Math.abs(a - 1) < 1e-4 && Math.abs(b) < 1e-4;
+			})
+		);
+	check(
+		'the turned cards lie straight and keep their size, so their text is sharp',
+		await until(straight, Boolean, 5_000)
+	);
+	// the faces that turned away are gone once they have turned
+	const turned = await until(
+		() => count(page, '[data-testid=duel-play]'),
+		(left) => left === 0,
+		5_000
+	);
+	check(
+		'each turned card has a picture of what was played, and can be heard again',
+		turned === 0 && (await count(page, '[data-testid=duel-replay]')) === 2
+	);
 	await page.waitForSelector('[data-testid=duel-rank]');
+	check(
+		"the day's row of paws counts the duel, and the winner's card is marked",
+		(await page.getAttribute('[data-testid=duel-today]', 'data-done')) === '1' &&
+			(await count(page, '[data-testid=duel-card][data-side=a] [data-testid=duel-burst]')) === 1 &&
+			(await count(page, '[data-testid=duel-card][data-side=b] [data-testid=duel-burst]')) === 0
+	);
 	check(
 		'the two takes are listed by their score, and the duel is counted',
 		(await count(page, '[data-testid=duel-rank]')) === 2 &&
@@ -1895,6 +1938,12 @@ try {
 	check(
 		'when every pair was judged the page says so',
 		(await duelCount()) === 3 && (await count(page, '[data-testid=duel-rank]')) === 3
+	);
+	check(
+		'the ladder has one take at its top, and the day counts three duels',
+		(await page.getAttribute('[data-testid=duel-today]', 'data-done')) === '3' &&
+			(await count(page, '[data-testid=duel-rank]:first-child [data-testid=duel-best]')) === 1 &&
+			(await count(page, '[data-testid=duel-best]')) === 1
 	);
 	// a pair that cannot be loaded is said, with a way to try again
 	await page.route('**/api/v1/duels/next*', (route) => route.fulfill({ status: 500, body: '{}' }));

@@ -590,8 +590,23 @@ export const cs: Messages = {
 	},
 	duel: {
 		title: 'Souboj',
+		round: (n: number) => `Kolo ${n}`,
+		versus: 'VS',
+		picture:
+			'Co souboj z této nahrávky přehrál, jako obrázek: čas běží doprava, výška a vyšší harmonické nahoru.',
+		crowned: 'Nový nejlepší hlas tohoto textu!',
+		upset: 'Překvapení: vyhrála nahrávka, která stála níž.',
+		todayTitle: 'Dnes',
+		todayHelp: [
+			'Tlapka za každý souboj, který dnes rozhodnete, do deseti. Pár soubojů každý den naučí skóre víc než hodně najednou a deset jich zabere asi pět minut.',
+			'O půlnoci je řada zase prázdná.'
+		],
+		today: (done: number, goal: number) => `dnes ${done} z ${goal}`,
+		todayDone: (extra: number) =>
+			extra > 0 ? `Dnešních deset je hotovo, a ${extra} navíc.` : 'Dnešních deset je hotovo.',
 		help: [
 			'Dvě vaše nahrávky stejných slov, jedna po druhé. Řekněte, který hlas se vám líbí víc, nebo že rozdíl neslyšíte. Dokud nevyberete, neukáže se o žádné nic: ani datum, ani číslo.',
+			'Když nahrávka hraje, prstenec kolem jejího tlačítka tančí podle zvuku: vidíte jen to, co právě slyšíte. Skutečný obrázek každé nahrávky přijde, až se karty otočí, aby rozhodovalo ucho, a ne oko.',
 			'Obě hrají stejně hlasitě a přes stejnou část textu. Každá odpověď pohne skóre obou nahrávek. Skóre se počítá ze všech vašich odpovědí najednou, takže nezáleží na pořadí, v jakém rozhodujete: 1500 je průměrná nahrávka a nahrávka o 400 bodů nad jinou vyhraje desetkrát z jedenácti.',
 			'Dvojice, kterou jste rozhodli, se vrátí nejdřív za týden. Jestli řeknete znovu totéž, ukazuje, jak stálé je vaše ucho.',
 			'Potkávají se jen nahrávky stejného hlasu, stejného textu a stejného mikrofonu: jinak byste vybírali mezi větami nebo mikrofony.'
@@ -629,21 +644,19 @@ export const cs: Messages = {
 		soundFailed: 'Jednu z nahrávek této dvojice se nepodařilo přehrát.',
 		voteFailed: 'Odpověď se nepodařilo uložit. Zkuste to znovu.',
 		retry: 'Zkusit znovu',
-		session: (count: number) =>
-			`${count} ${plural(count, 'souboj', 'souboje', 'soubojů')} při této návštěvě`,
 		board: {
 			title: 'Nejlepší hlasy',
 			help: [
-				'Vaše nahrávky tohoto textu podle skóre, nejlepší první. Číslo za ± říká, o kolik asi může skóre být vedle: zmenšuje se s každým soubojem, kterého se nahrávka účastní.',
+				'Vaše nahrávky tohoto textu podle skóre, nejlepší první. Po odpovědi jsou obě nahrávky souboje orámované barvou své karty a řádek sjede na nové místo, když se pořadí změní. Číslo za ± říká, o kolik asi může skóre být vedle: zmenšuje se s každým soubojem, kterého se nahrávka účastní.',
 				'Nahrávka s méně než pěti souboji je označená jako předběžná: její místo se ještě může hodně pohnout.'
 			],
 			of: (name: string) => `· ${name}`,
-			rank: '#',
-			take: 'Nahrávka',
-			score: 'Skóre',
-			record: 'V–P–R',
 			recordHint: 'výhry, prohry, bez rozdílu',
 			provisional: 'předběžné',
+			entered: 'nová',
+			best: 'zatím nejlepší',
+			up: (places: number) => `o ${places} výš`,
+			down: (places: number) => `o ${places} níž`,
 			play: 'Přehrát tuto nahrávku',
 			none: 'Žádná nahrávka tohoto textu ještě v souboji nebyla.',
 			lost: 'Skóre se nepodařilo načíst.'

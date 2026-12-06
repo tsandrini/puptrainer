@@ -22,6 +22,8 @@ export class ExcerptPlayer {
 	#owner = Symbol('excerpt');
 	#source: AudioBufferSourceNode | null = null;
 	#frame = 0;
+	/** What the excerpt that sounds looks like from moment to moment, for a picture of it. */
+	#meter: AnalyserNode | null = null;
 	/** The newest call of `play`: an older one that is still loading gives way to it. */
 	#call = 0;
 
@@ -51,7 +53,8 @@ export class ExcerptPlayer {
 		gain.gain.linearRampToValueAtTime(0, begin + length);
 		const source = audio.createBufferSource();
 		source.buffer = buffer;
-		source.connect(gain).connect(audio.destination);
+		this.#meter ??= new AnalyserNode(audio, { fftSize: 2048, smoothingTimeConstant: 0.78 });
+		source.connect(gain).connect(this.#meter).connect(audio.destination);
 		source.onended = () => {
 			if (this.#source === source) this.#finish();
 		};
@@ -67,6 +70,24 @@ export class ExcerptPlayer {
 		};
 		this.#frame = requestAnimationFrame(tick);
 		return true;
+	}
+
+	/**
+	 * The spectrum of what sounds right now, for a live picture.
+	 *
+	 * @param into where the levels go: a byte per frequency bin from 0 Hz upwards, 0 for
+	 *   silence to 255 for the loudest; `binHz` apart
+	 * @returns false when nothing sounds (then `into` is left as it was)
+	 */
+	spectrum(into: Uint8Array<ArrayBuffer>): boolean {
+		if (!this.#meter || this.sounding === null) return false;
+		this.#meter.getByteFrequencyData(into);
+		return true;
+	}
+
+	/** How far apart the bins of `spectrum` lie, in Hz; 0 before anything has played. */
+	get binHz(): number {
+		return this.#meter ? this.#meter.context.sampleRate / this.#meter.fftSize : 0;
 	}
 
 	/** Silence. */
