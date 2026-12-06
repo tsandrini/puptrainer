@@ -41,7 +41,7 @@ The pictures show demo data: synthetic voices, no recording of anybody.
   either the voice's harmonics or its resonances (formants).
 - **Shows a take moment by moment**: under the player, three grids on the
   picture's time axis: pitch; brightness and the first resonance (R1);
-  lightness, loudness and clarity. The playback position runs through
+  lightness, fullness, loudness and clarity. The playback position runs through
   them and the legends say the values there. Click a moment to hear what
   you did there; drag to zoom in.
 - **Labels every take**: the microphone setup, what was spoken, the
@@ -60,7 +60,17 @@ The pictures show demo data: synthetic voices, no recording of anybody.
   the training is about: pitch (semitones above it) and resonance (how much
   higher the formants sit, in percent, on a strip with the scatter of your
   own everyday takes and the range where voices usually lie), and what
-  that cost in loudness and clarity.
+  that cost in loudness and clarity. Beside the pitch stands the weight of
+  the voice: how light it is, and how full (how much of the sound its
+  overtones carry). A voice that has become nearly all fundamental is
+  called thin, however bright it is: lighter is not better without end.
+- **Lets your ear decide, two takes at a time**: a duel plays two of your
+  takes of the same words, equally loud and with nothing shown about
+  either, and asks which sounds better (or whether you hear no
+  difference). Then the cards turn over. The answers add up to a score
+  per take, a list of your best voices, and a tab on Progress that shows
+  whether your newer takes win and which measures your ear follows. A
+  friend can judge too; their answers are kept apart from yours.
 - **Shows resonance while you speak**: a live meter on the same strip,
   counted from your everyday takes or, for a held sound or a whisper, from
   the first sound of the take (or from wherever you set the zero). Beside
@@ -209,12 +219,21 @@ listening does not. `services.puptrainer.api.enable` and
    ![The takes table](docs/assets/images/showcase_takes.png)
    ![Two takes compared](docs/assets/images/showcase_compare.png)
 
-5. **Progress** has five tabs: the takes against your everyday voice, the
+5. **Progress** has six tabs: the takes against your everyday voice, the
    measurements one by one, the measures against each other, the
-   exercises, and practice itself. Point at a take to see what it is,
-   click it to hear it.
+   exercises, practice itself, and what your duels say about your taste.
+   Point at a take to see what it is, click it to hear it.
 
    ![How the measures go together](docs/assets/images/showcase_relations.png)
+
+6. **Duel** plays two of your attempts at the same text, one after the
+   other and equally loud: `A` and `B` play them, `←` and `→` say which
+   sounds better, `↓` that you hear no difference, `Enter` brings the
+   next pair. Nothing is shown about either take until you have answered.
+   The answers become a score per take; the Taste tab on Progress shows
+   whether your newer takes win and which measures your ear follows.
+
+   ![A duel, answered](docs/assets/images/showcase_duel.png)
 
 The texts of the exercises ("Anchor phrases") have buttons of their own
 under the baseline: read one in your everyday voice, and every take of it

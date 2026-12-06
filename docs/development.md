@@ -161,13 +161,21 @@ is drawn and named wherever the measure has one; a point is a take (its
 id travels with the datum, for the tooltip and the click); **a person is
 the shape of the mark** (a circle for the default person, a triangle, a
 square or a pin for the others: `lib/people.ts`, `PersonMark`), with
-lines and rows of their own; text wears text colours. The six series
-colours (`--series-1` to `--series-6`, light and dark) are a validated
+lines and rows of their own; text wears text colours. The seven series
+colours (`--series-1` to `--series-7`, light and dark) are a validated
 set, for colour-blind separation and for contrast against both surfaces:
-a seventh needs a new validated colour, not a guess.
+an eighth needs a new validated colour, not a guess.
 
 ## Interface conventions
 
+- **A duel plays through its own small player.** `lib/audio/excerpt.ts`
+  fetches and decodes a recording once; `ExcerptPlayer`
+  (`excerpt.svelte.ts`) plays any stretch of it at a given gain, because
+  both takes of a pair have to sound equally loud and an `<audio>` element
+  can only turn down. It takes the floor from the dock like every player
+  (`lib/audio/focus.ts`). The Duel page shows nothing of a take before the
+  answer, and its keys (A, B, the arrows, Enter, U) stay clear of the
+  dock's.
 - **Explanation sits behind `Help`** (`components/app/Help.svelte`): a
   "?" that opens on a click, beside a heading, a chart or a number. A
   page shows data and controls; what a thing means and how far to trust

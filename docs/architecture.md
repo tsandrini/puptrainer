@@ -12,7 +12,7 @@ Browser (web/, SvelteKit single-page app)
         v
 API (backend/src/puptrainer/api, FastAPI)
   SQLite: devices, people, takes, analysis jobs, metric values,
-          practice sessions, the pitch band's history
+          practice sessions, the pitch band's history, duels
   recordings as FLAC, addressed by content
   judges practice takes when serving them (puptrainer.core.evaluation)
   serves the built web app and content/
@@ -50,9 +50,9 @@ than the API and its storage.
   API turns it into rows over time when asked (`core.trace`, never
   stored), and every player draws them under its picture on one time axis
   (`Traces`): three grids, one per unit (pitch in Hz; brightness and R1 in
-  percent; lightness, loudness and clarity in dB against the take's first
-  sound). Right after recording, before the analysis is in, the grids come
-  from what the live graph drew, and say so.
+  percent; lightness, fullness, loudness and clarity in dB against the
+  take's first sound). Right after recording, before the analysis is in,
+  the grids come from what the live graph drew, and say so.
 - **The data in detail, like with like.** There is no teacher to say what
   changed, so every take is data to work with: a table to search, filter
   and sort, and a Progress page with its distance from the everyday voice
@@ -96,6 +96,20 @@ than the API and its storage.
   the practice sessions are the learner's too. The web app shows the
   default person; anybody picked beside is drawn as series of their own,
   and no statistic is counted over two people.
+- **What sounds better is asked of an ear, two takes at a time.** A scale
+  ("how much do I like this") drifts as the voice it rates changes; "which
+  of these two" stays answerable. A duel (`duel`: two takes, an outcome, a
+  judge) is one such answer. Two takes meet only when they are the same
+  voice saying the same words into the same microphone setup
+  (`core.duels.kind_of`), are played over the same part of the text and
+  at the same loudness, and nothing of either is shown before the answer.
+  Scores are on Elo's scale but fitted from all duels at once
+  (Bradley–Terry, a tie as half a win, two drawn duels against an
+  imaginary average take for every take), so the order of judging does not
+  matter; like readings they are computed when asked for and never stored.
+  Each judge has their own scores. A pair a judge has heard comes back
+  after a week at the earliest, and the repeat says how far they agree
+  with themselves.
 - **Every take carries its context**: the microphone setup, whose voice it
   is, what was spoken, the language, the text that was read (with its
   version), and the intent (`habitual`, `attempt`, or `drill` for a sound
@@ -144,7 +158,7 @@ Uploads are written to a file before they are decoded: libsndfile's
 in-memory reader needs write+execute memory, which the hardened service is
 denied (`MemoryDenyWriteExecute`).
 
-## The pipeline (version 0.3.1)
+## The pipeline (version 0.5.0)
 
 Which numbers a take gets depends on what it contains
 (`puptrainer.core.metrics`):
@@ -153,20 +167,23 @@ Which numbers a take gets depends on what it contains
 | ------------- | -------------------------------------------------------------------------------------------------------- | -------------------------- |
 | Recording     | duration, peak level, speech level, noise floor, clipped samples, voiced share                           | every take                 |
 | Pitch         | median; 5th and 95th percentile, range and variability in semitones, time below, at and above 145–185 Hz | speech (median: also held) |
+| Pitch         | time above 220 and above 250 Hz: how much of the time the voice spends in its high peaks                 | speech                     |
 | Pitch         | share of subharmonic (creaky) frames                                                                     | speech, held               |
 | Resonance     | median F1–F4 (speech only), formant spacing, apparent vocal-tract length                                 | speech, held               |
 | Resonance     | share of vowel frames whose F1 cannot be told from the pitch                                             | speech                     |
 | Voice quality | CPPS, harmonics-to-noise ratio, spectral slope, on the voiced parts only                                 | speech, held               |
 | Voice quality | lightness: how far the fundamental leads the second harmonic (H1–H2), on the vowels                      | speech, held               |
+| Voice quality | fullness: how far the overtones together (up to 8 kHz) stand above the fundamental, on the vowels        | speech, held               |
 | Range         | lowest and highest note, range in semitones, breaks (jumps of 3 semitones or more)                       | glide                      |
 
 Speech is a passage, free speech, a short phrase or another take; held is a
 vowels take or a sustain take (held sounds for an exercise). A take also
 stores series: its pitch contour (10 ms steps) and, in 20 ms steps, its
-level, F1–F4, the lead of the fundamental and the cepstral peak prominence
-of each frame. For a vowels or sustain take it stores each held sound of
-1.5 s or more with its pitch, formants, CPPS, HNR, lightness and how much
-of its R1 is unreadable, and for a whispered take each whispered second.
+level, F1–F4, the lead of the fundamental, the cepstral peak prominence and
+the fullness of each frame. For a vowels or sustain take it stores each
+held sound of 1.5 s or more with its pitch, formants, CPPS, HNR, lightness
+and how much of its R1 is unreadable, and for a whispered take each
+whispered second.
 
 **Pitch.** Creaky voice and period doubling put energy at half the pitch,
 and an autocorrelation tracker then reports the voice an octave low. The
@@ -223,12 +240,17 @@ resonance.
 over pauses. CPPS uses the settings of the Acoustic Voice Quality Index.
 Lightness is uncorrected for the resonances: a first resonance close to
 either harmonic shifts it, so it is compared on the same text or the same
-held vowel only.
+held vowel only. Fullness is its broader counterpart: the energy of every
+overtone against that of the fundamental (the band a quarter of the pitch
+either side of it), which follows the vowel and the pitch in the same way.
+A reading calls a take thin when its fullness lies 6 dB or more under the
+everyday voice's on the same words (a provisional limit, to be read again
+against what duels say), and then no longer calls it lighter.
 
 **Traces** (`GET /api/v1/takes/{id}/trace`) are the stored series as rows
-at ten values a second: pitch, lightness, clarity and level for every
-take; for a sustain take also brightness and R1 in percent against its
-first held sound, or its first three whispered seconds. The first and last
+at ten values a second: pitch, lightness, fullness, clarity and level for
+every take; for a sustain take also brightness and R1 in percent against
+its first held sound, or its first three whispered seconds. The first and last
 step of a voiced stretch are left out of the source and resonance rows, a
 whispered second is one value from end to end, and steps where R1 cannot
 be read are marked. Speech has no resonance rows: formants follow the
