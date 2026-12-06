@@ -11,6 +11,7 @@
 	import AudioLinesIcon from '@lucide/svelte/icons/audio-lines';
 	import MicIcon from '@lucide/svelte/icons/mic';
 	import SearchIcon from '@lucide/svelte/icons/search';
+	import SwordsIcon from '@lucide/svelte/icons/swords';
 	import UsersIcon from '@lucide/svelte/icons/users';
 	import SlidersIcon from '@lucide/svelte/icons/sliders-horizontal';
 	import TrendingUpIcon from '@lucide/svelte/icons/trending-up';
@@ -50,6 +51,7 @@
 			active: starts('/practice')
 		},
 		{ href: '/record', label: i18n.t.nav.record, Icon: MicIcon, active: starts('/record') },
+		{ href: '/duel', label: i18n.t.nav.duel, Icon: SwordsIcon, active: starts('/duel') },
 		{
 			href: '/progress',
 			label: i18n.t.nav.progress,

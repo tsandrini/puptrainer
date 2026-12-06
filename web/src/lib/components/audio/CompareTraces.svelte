@@ -19,6 +19,7 @@
 		{ key: 'brightness_pct', color: 'var(--series-2)', unit: '%', least: 10, decimals: 1 },
 		{ key: 'r1_pct', color: 'var(--series-3)', unit: '%', least: 10, decimals: 1 },
 		{ key: 'lightness_db', color: 'var(--series-4)', unit: 'dB', least: 6, decimals: 1 },
+		{ key: 'fullness_db', color: 'var(--series-7)', unit: 'dB', least: 6, decimals: 1 },
 		{ key: 'level_db', color: 'var(--series-5)', unit: 'dB', least: 12, decimals: 1 },
 		{ key: 'clarity_db', color: 'var(--series-6)', unit: 'dB', least: 6, decimals: 1 }
 	] as const;

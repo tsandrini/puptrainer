@@ -17,7 +17,7 @@
 // Exits 1 when a check fails.
 
 import { spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -1506,7 +1506,7 @@ try {
 	await page.waitForSelector('[data-chart=against-everyday] canvas');
 	check(
 		'the latest attempt is on tiles, one per distance',
-		(await count(page, '[data-testid=tiles] [data-testid=stat-tile]')) === 6 &&
+		(await count(page, '[data-testid=tiles] [data-testid=stat-tile]')) === 7 &&
 			/\d/.test(await text(page, '[data-testid=tiles] [data-testid=stat-value]'))
 	);
 	const drawn = await chartSeries(page, '[data-chart=against-everyday]');
@@ -1755,6 +1755,187 @@ try {
 		'with one person left the table has no people filter',
 		(await count(page, '[data-testid=filter-who]')) === 0
 	);
+
+	// --- duels: two takes of the same words heard blind, the answer scored
+	const mic = (await (await context.request.get('/api/v1/devices')).json())[0].id;
+	const duelTakes = [];
+	for (const [index, hz] of [180, 200, 220].entries()) {
+		const sent = await context.request.post('/api/v1/takes', {
+			multipart: {
+				file: {
+					name: `duel-${index}.wav`,
+					mimeType: 'audio/wav',
+					buffer: readFileSync(toneFile(`duel-${index}.wav`, { hz }))
+				},
+				meta: JSON.stringify({
+					device_id: mic,
+					item: 'passage',
+					intent: 'attempt',
+					language: 'cs',
+					content_ref: 'passage:garden-cs@1'
+				})
+			}
+		});
+		duelTakes.push((await sent.json()).id);
+	}
+	await until(
+		async () => {
+			const all = await (await context.request.get('/api/v1/takes?limit=1000')).json();
+			return all.filter((t) => duelTakes.includes(t.id) && t.analysis?.status === 'done').length;
+		},
+		(done) => done === duelTakes.length,
+		60_000
+	);
+	const duelKind = (await (await context.request.get('/api/v1/duels/pool')).json()).find(
+		(kind) => kind.content_ref === 'passage:garden-cs@1'
+	);
+	check(
+		'the pool names the texts whose takes can meet',
+		duelKind?.takes === 3,
+		`${duelKind?.takes}`
+	);
+	const duelCount = async () => (await (await context.request.get('/api/v1/ratings')).json()).duels;
+	const plays = page.locator('[data-testid=duel-play]');
+	const hearBoth = async () => {
+		await page.waitForFunction(
+			() =>
+				document.querySelectorAll('[data-testid=duel-play]:not([disabled])').length === 2 &&
+				document.querySelector('[data-testid=duel-arena]')?.dataset.state === 'blind'
+		);
+		await plays.nth(0).click();
+		await page.waitForSelector('[data-side=a] [data-testid=duel-play][data-sounding=true]');
+		await page.keyboard.press('b');
+		await page.waitForSelector('[data-side=b] [data-testid=duel-play][data-sounding=true]');
+	};
+	const revealed = () =>
+		page.waitForSelector('[data-testid=duel-arena][data-state=revealed]', { timeout: 10_000 });
+	await page.goto(`/duel?kind=${encodeURIComponent(duelKind.kind)}`);
+	await page.waitForSelector('[data-testid=duel-card]');
+	check(
+		'a duel shows two cards and nothing about either take',
+		(await count(page, '[data-testid=duel-card]')) === 2 &&
+			(await count(page, '[data-testid=duel-reveal]')) === 0 &&
+			!/\d{4}/.test(await text(page, '[data-testid=duel-arena]'))
+	);
+	await page.waitForSelector('[data-testid=duel-play]:not([disabled])');
+	check(
+		'no answer before both were heard',
+		(await page.locator('[data-testid=duel-prefer]').first().isDisabled()) &&
+			(await page.locator('[data-testid=duel-tie]').isDisabled()) &&
+			(await text(page, '[data-testid=duel-hint]')).includes('Hear both')
+	);
+	await page.keyboard.press('ArrowLeft');
+	check('an arrow before both were heard chooses nothing', (await duelCount()) === 0);
+	await hearBoth();
+	check(
+		'one take sounds at a time, and the second is started from the keyboard',
+		(await plays.nth(0).getAttribute('data-sounding')) === 'false' &&
+			(await plays.nth(1).getAttribute('data-heard')) === 'true'
+	);
+	await page.keyboard.press('ArrowLeft');
+	await revealed();
+	const firstScores = await page.locator('[data-testid=duel-score]').allInnerTexts();
+	check(
+		'the answer turns the cards over: the preferred take, the dates, the points',
+		(await page.getAttribute('[data-testid=duel-card][data-side=a]', 'data-won')) === 'true' &&
+			(await count(page, '[data-testid=duel-reveal]')) === 2 &&
+			/\+\d+ points/.test(firstScores[0]) &&
+			/−\d+ points/.test(firstScores[1]),
+		firstScores.join(' | ').replace(/\s+/g, ' ')
+	);
+	await page.waitForSelector('[data-testid=duel-rank]');
+	check(
+		'the two takes are listed by their score, and the duel is counted',
+		(await count(page, '[data-testid=duel-rank]')) === 2 &&
+			(await text(page, '[data-testid=duel-stats] [data-stat=duels]')).trim() === '1' &&
+			(await duelCount()) === 1
+	);
+	check(
+		'what differs between the two is set side by side',
+		(await text(page, '[data-testid=duel-differences]')).includes('Median pitch')
+	);
+	// the next pair is another one, heard blind again; no difference is an answer too
+	await page.keyboard.press('Enter');
+	await hearBoth();
+	check('the next pair is blind again', (await count(page, '[data-testid=duel-reveal]')) === 0);
+	await page.click('[data-testid=duel-tie]');
+	await revealed();
+	check(
+		'no difference is stored, and nobody won',
+		(await duelCount()) === 2 && (await count(page, '[data-testid=duel-card][data-won=true]')) === 0
+	);
+	// an answer can be taken back
+	await page.click('[data-testid=duel-undo]');
+	await until(duelCount, (n) => n === 1, 10_000);
+	check('an answer can be taken back', (await duelCount()) === 1);
+	// an answer that cannot be saved says so, and can be given again
+	await hearBoth();
+	await page.route('**/api/v1/duels', (route) =>
+		route.request().method() === 'POST'
+			? route.fulfill({ status: 500, body: '{}' })
+			: route.continue()
+	);
+	await page.keyboard.press('ArrowRight');
+	await page.waitForSelector('[data-testid=duel-vote-lost]');
+	check(
+		'an answer that could not be saved is said, and nothing is revealed',
+		(await count(page, '[data-testid=duel-reveal]')) === 0 && (await duelCount()) === 1
+	);
+	await page.unroute('**/api/v1/duels');
+	await page.keyboard.press('ArrowRight');
+	await revealed();
+	check('given again, it is saved once', (await duelCount()) === 2);
+	// the last pair, then there is nothing left to hear for a week
+	await page.click('[data-testid=duel-next]');
+	await hearBoth();
+	await page.keyboard.press('ArrowRight');
+	await revealed();
+	await page.click('[data-testid=duel-next]');
+	await page.waitForSelector('[data-testid=duel-none]');
+	check(
+		'when every pair was judged the page says so',
+		(await duelCount()) === 3 && (await count(page, '[data-testid=duel-rank]')) === 3
+	);
+	// a pair that cannot be loaded is said, with a way to try again
+	await page.route('**/api/v1/duels/next*', (route) => route.fulfill({ status: 500, body: '{}' }));
+	await page.reload();
+	await page.waitForSelector('[data-testid=duel-failed]');
+	await page.unroute('**/api/v1/duels/next*');
+	await page.locator('[data-testid=duel-failed]').getByRole('button').click();
+	await page.waitForSelector('[data-testid=duel-none]');
+	check('a pair that could not be loaded is said, and can be asked for again', true);
+	// the score follows the take: the table, its page, the Taste tab
+	await page.goto('/');
+	await page.waitForSelector('[data-testid=row-duel]');
+	check('the takes table has the score', (await count(page, '[data-testid=row-duel]')) === 3);
+	await page.goto(`/takes/${duelTakes[0]}`);
+	await page.waitForSelector('[data-testid=take-duel]');
+	check(
+		'a take says where it stands in the duels',
+		/#\d of its text/.test(await text(page, '[data-testid=take-duel]'))
+	);
+	await page.waitForSelector('[data-testid=traces]');
+	check(
+		'a take is traced on fullness too',
+		(await page.getAttribute('[data-testid=traces]', 'data-rows')).includes('fullness_db') &&
+			(await text(page, '[data-testid=take-side]')).includes('Fullness')
+	);
+	await page.goto('/progress?tab=taste&kind=passage:cs');
+	await page.waitForSelector('[data-testid=taste-tiles]');
+	await page.waitForSelector('[data-chart=taste-score] canvas');
+	check(
+		'the Taste tab counts the duels and charts the scores',
+		(await text(page, '[data-testid=taste-tiles]')).includes('3') &&
+			(await count(page, '[data-testid=taste-follows]')) === 1
+	);
+	await page.route('**/api/v1/ratings*', (route) => route.fulfill({ status: 500, body: '{}' }));
+	await page.reload();
+	await page.waitForSelector('[data-testid=taste-lost]');
+	check('scores that could not be loaded are said, not shown as none', true);
+	await page.unroute('**/api/v1/ratings*');
+	// NOTE: the takes go again: what follows counts the takes of the tests before
+	for (const id of duelTakes) await context.request.delete(`/api/v1/takes/${id}`);
+	check('a duel goes with its takes', (await duelCount()) === 0);
 
 	// --- the installed app
 	check(

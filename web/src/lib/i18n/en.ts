@@ -9,7 +9,8 @@ export const en = {
 		progress: 'Progress',
 		import: 'Import',
 		devices: 'Microphones',
-		people: 'People'
+		people: 'People',
+		duel: 'Duel'
 	},
 	theme: { label: 'Theme', system: 'Follow the system', light: 'Light', dark: 'Dark' },
 	groups: {
@@ -84,7 +85,8 @@ export const en = {
 			'r1-unreadable':
 				'The first resonance (R1) is not read on this take: the voice is too high and light for it. The analysis finds the pitch where the resonance should be, so the number would follow the pitch and say nothing about the throat. A whisper shows R1 reliably.',
 			lighter:
-				'Lighter than your everyday voice: the fundamental stands further above the harmonics over it. This is the “weight” going down, which is where the training usually heads.',
+				'Lighter than your everyday voice: the fundamental stands further above the harmonics over it. Some of this comes with a higher voice and is fine; lighter is not better without end, so watch the fullness beside it.',
+			thin: 'Thin: the overtones carry much less of the sound than in your everyday voice, which is now mostly its fundamental. A voice like this tends to sound small and childlike however bright it is. Let the pitch come down a little and the voice be firmer, without making it louder.',
 			heavier:
 				'Heavier than your everyday voice: the harmonics stand closer to the fundamental, as in a firmer or louder voice.',
 			quieter:
@@ -110,6 +112,7 @@ export const en = {
 			brightness_pct: 'Brightness',
 			r1_pct: 'First resonance (R1)',
 			lightness_db: 'Lightness',
+			fullness_db: 'Fullness',
 			clarity_db: 'Clarity',
 			level_db: 'Loudness'
 		} as Record<string, string>,
@@ -124,6 +127,8 @@ export const en = {
 				'How much higher the lowest resonance sits than at the zero. Greyed out where the voice is too light for it to be read: there the analysis finds the pitch, not the resonance.',
 			lightness_db:
 				'How far the fundamental stands above the next harmonic. Higher is a lighter, thinner voice: the “weight” teachers speak of, going down.',
+			fullness_db:
+				'How far the overtones together stand above the fundamental. Lower is a thinner sound, closer to a pure tone; it falls where the voice turns light.',
 			clarity_db:
 				'How clearly periodic the tone is. Breath and roughness lower it: a dip here together with a rise in lightness is air.',
 			level_db: 'How loud it is, in dB below full scale.'
@@ -238,6 +243,10 @@ export const en = {
 		origin: 'Source',
 		from: { lab: 'Record page', practice: 'Practice' } as Record<string, string>,
 		gone: 'an earlier exercise',
+		duel: 'Duel',
+		duelScore: 'Score in duels',
+		duelHint: (spread: string, wins: number, losses: number, ties: number) =>
+			`±${spread} · ${wins} won, ${losses} lost, ${ties} with no difference`,
 		comfort: 'Comfort',
 		result: 'Result',
 		met: 'met',
@@ -249,6 +258,7 @@ export const en = {
 			brightness_pct: 'Δ brightness',
 			r1_shift_pct: 'Δ R1',
 			lightness_shift_db: 'Δ lightness',
+			fullness_shift_db: 'Δ fullness',
 			level_shift_db: 'Δ loudness',
 			clarity_shift_db: 'Δ clarity'
 		} as Record<string, string>,
@@ -270,6 +280,7 @@ export const en = {
 		reanalyse: 'Analyse again'
 	},
 	take: {
+		duelRank: (rank: number) => `#${rank} of its text in duels`,
 		notFound: 'This take does not exist.',
 		previous: 'The take before it in the table ( [ )',
 		next: 'The take after it in the table ( ] )',
@@ -310,8 +321,30 @@ export const en = {
 			measures: 'Measures',
 			relations: 'Relations',
 			exercises: 'Exercises',
-			practice: 'Practice'
+			practice: 'Practice',
+			taste: 'Taste'
 		} as Record<string, string>,
+		taste: {
+			score: 'Score in duels',
+			none: 'No duel has been judged yet. Judge a few pairs and this tab shows what your ear prefers.',
+			lost: 'The duel scores could not be loaded.',
+			toDuel: 'To the duels',
+			trend: 'Score by the day a take was recorded',
+			trendHelp: [
+				'Every take that has been in a duel, at the day it was recorded and at the score your answers give it. A cloud that rises to the right means you prefer your newer takes.',
+				'The scores are yours as the judge. A take with few duels can still move a lot.'
+			],
+			follows: 'What your ear follows',
+			followsHelp: [
+				'For each measure, how closely the takes’ scores go with it (the correlation r, from −1 to +1) over the takes shown here that have been in a duel. A measure near +1 or −1 is one your ear rewards or punishes; one near 0 does not matter to it.',
+				'With a handful of takes these numbers swing widely: read them as a hint to look, then plot the two against each other and listen to the takes at the ends.'
+			],
+			measure: 'Measure',
+			r: 'r',
+			n: 'Takes',
+			plot: 'Plot',
+			few: 'At least four takes with a score and the measure are needed.'
+		},
 		practiceTab: {
 			none: 'No practice session with a take in this stretch of time.',
 			lost: 'The practice sessions could not be loaded. Reload the page to try again.',
@@ -446,6 +479,16 @@ export const en = {
 				]
 			},
 			{
+				title: 'A duel',
+				keys: [
+					['A / B', 'play the first / the second take'],
+					['← / →', 'the first / the second sounds better'],
+					['↓', 'no difference'],
+					['Enter', 'the next pair'],
+					['U', 'take the last answer back']
+				]
+			},
+			{
 				title: 'Charts and tables',
 				keys: [
 					['Click', 'a point: listen to its take'],
@@ -540,6 +583,77 @@ export const en = {
 		setups:
 			'These takes come from different microphone setups: differences in resonance, slope and level may be the setup, not the voice.',
 		kinds: 'These takes are of different kinds: only some measurements can be compared.'
+	},
+	duel: {
+		title: 'Duel',
+		help: [
+			'Two of your takes of the same words, one after the other. Say which voice you like better, or that you hear no difference. Nothing about either is shown until you have chosen: no date, no number.',
+			'Both play equally loud and over the same part of the text. Every answer moves the two takes’ scores. The scores are fitted from all your answers together, so the order you judge in does not matter: 1500 is an average take, and a take 400 points above another is preferred ten times out of eleven.',
+			'A pair you have judged comes back after a week at the earliest. Whether you say the same again shows how steady your ear is.',
+			'Only takes of the same voice, the same text and the same microphone meet: otherwise you would be choosing between sentences or microphones.'
+		],
+		judge: 'Who is judging',
+		pool: 'Which takes meet',
+		allKinds: 'Every text',
+		kind: (name: string, count: number) => `${name} (${count})`,
+		free: 'Free speech',
+		everyday: 'Everyday voice too',
+		everydayHint:
+			'Off: only your attempts meet. On: your everyday takes join them, which shows how far the attempts have come.',
+		play: (side: string) => `Play ${side}`,
+		stop: (side: string) => `Stop ${side}`,
+		loading: 'Loading the recordings…',
+		heardFirst: 'Hear both, then choose.',
+		prefer: (side: string) => `${side} sounds better`,
+		tie: 'No difference',
+		preferred: 'you preferred this one',
+		tied: 'You heard no difference.',
+		next: 'Next pair',
+		undo: 'Take it back',
+		repeat: 'You have judged this pair before.',
+		points: (value: string) => `${value} points`,
+		score: 'Score',
+		open: 'Open the take',
+		compare: 'Compare the two',
+		later: 'recorded later',
+		differences: 'What differs between them',
+		none: 'You have judged every pair of this pool within the last week. Widen the pool, record a new attempt, or come back in a few days.',
+		empty:
+			'A duel needs two attempts of the same text on one microphone. Record a passage twice and they can meet here.',
+		record: 'Record',
+		failed: 'The next pair could not be loaded.',
+		soundFailed: 'A recording of this pair could not be played.',
+		voteFailed: 'Your answer could not be saved. Try again.',
+		retry: 'Try again',
+		session: (count: number) => (count === 1 ? '1 duel this visit' : `${count} duels this visit`),
+		board: {
+			title: 'Best voices',
+			help: [
+				'Your takes of this text by their score, the best first. The number after ± says about how far a score may be off: it shrinks with every duel a take is in.',
+				'A take with fewer than five duels is marked as provisional: its place can still move a lot.'
+			],
+			of: (name: string) => `of ${name}`,
+			rank: '#',
+			take: 'Take',
+			score: 'Score',
+			record: 'W–L–T',
+			recordHint: 'won, lost, no difference',
+			provisional: 'provisional',
+			play: 'Play this take',
+			none: 'No take of this text has been in a duel yet.',
+			lost: 'The scores could not be loaded.'
+		},
+		stats: {
+			duels: 'Duels judged',
+			newer: 'Later take preferred',
+			newerHint: (won: number, of: number) =>
+				`In ${won} of ${of} duels with a winner you preferred the take recorded later. Above half means your ear says the newer takes are better.`,
+			steady: 'Same answer on a repeat',
+			steadyHint: (same: number, of: number) =>
+				`${same} of ${of} pairs you heard again got the answer they got before.`,
+			noneYet: 'not yet'
+		},
+		keys: 'A and B play the two takes · ← → choose · ↓ no difference · Enter next pair · U takes the last answer back'
 	},
 	record: {
 		title: 'Record',

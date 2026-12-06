@@ -15,8 +15,8 @@
 	import RotateIcon from '@lucide/svelte/icons/rotate-ccw';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { analyseTake, fetchAllTakes, requeueAnalysis } from '#lib/api/index.js';
-	import type { Intent, TakeOut } from '#lib/api/types.js';
+	import { analyseTake, fetchAllTakes, fetchRatings, requeueAnalysis } from '#lib/api/index.js';
+	import type { Intent, Rating, TakeOut } from '#lib/api/types.js';
 	import { app } from '#lib/app.svelte.js';
 	import AnalysisBadge from '#lib/components/app/AnalysisBadge.svelte';
 	import DateRange from '#lib/components/app/DateRange.svelte';
@@ -31,7 +31,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { renderSnippet } from '#lib/components/ui/data-table/index.js';
 	import { datedName, saveFile, toCsv } from '#lib/csv.js';
-	import { fmtDateTime, fmtDuration, fmtMetric, fmtSigned } from '#lib/format.js';
+	import { fmtDateTime, fmtDuration, fmtMetric, fmtNumber, fmtSigned } from '#lib/format.js';
 	import { searchWords } from '#lib/highlight.js';
 	import { i18n } from '#lib/i18n/index.svelte.js';
 	import { Kept } from '#lib/kept.svelte.js';
@@ -52,6 +52,7 @@
 		'brightness_pct',
 		'r1_shift_pct',
 		'lightness_shift_db',
+		'fullness_shift_db',
 		'level_shift_db',
 		'clarity_shift_db'
 	];
@@ -76,6 +77,8 @@
 	const columnsKept = new Kept<string[]>('columns.takes', TUCKED);
 
 	let takes = $state.raw<TakeOut[] | null>(null);
+	/** The takes' scores from the default person's duels, by take; empty until read, or without any. */
+	let scores = $state.raw<Record<string, Rating>>({});
 	let selected = $state<string[]>([]);
 	/** The table as searched and sorted: what the dock walks through. */
 	let shown = $state.raw<TakeOut[]>([]);
@@ -279,6 +282,15 @@
 			}
 		})),
 		{
+			id: 'duel',
+			accessorFn: (t) => scores[t.id]?.score,
+			sortUndefined: 'last',
+			sortDescFirst: true,
+			header: i18n.t.takes.duel,
+			cell: ({ row }) => renderSnippet(duelCell, { take: row.original }),
+			meta: { label: i18n.t.takes.duelScore, title: i18n.t.takes.duelScore, ...number }
+		},
+		{
 			id: 'comfort',
 			accessorFn: (t) => t.comfort ?? undefined,
 			sortUndefined: 'last',
@@ -357,6 +369,7 @@
 			...SHIFTS.map(
 				(key) => `${i18n.pick(measure(key)?.titles) || key} (${measure(key)?.unit ?? ''})`
 			),
+			i18n.t.takes.duelScore,
 			i18n.t.takes.comfort,
 			i18n.t.takes.result,
 			i18n.t.takes.device,
@@ -373,6 +386,7 @@
 			Math.round(take.duration_s * 10) / 10,
 			take.metrics.pitch_median_hz,
 			...SHIFTS.map((key) => shiftOf(take.reading, key)?.value),
+			scores[take.id] ? Math.round(scores[take.id].score) : undefined,
 			take.comfort,
 			take.evaluation?.met,
 			take.device_name,
@@ -394,6 +408,18 @@
 	onMount(() => {
 		void load();
 		return queue.onUploaded(() => void load());
+	});
+	$effect(() => {
+		// NOTE: the scores are the default person's as the judge, once it is known who that is
+		const judge = app.me?.id;
+		if (judge === undefined) return;
+		void fetchRatings(judge)
+			.then((found) => {
+				scores = Object.fromEntries(found.ratings.map((rating) => [rating.take_id, rating]));
+			})
+			.catch(() => {
+				// NOTE: the table stands without the column's numbers
+			});
 	});
 </script>
 
@@ -461,6 +487,30 @@
 		<span class="text-muted-foreground" title={i18n.t.takes.unreadableHint}>
 			{i18n.t.takes.unreadable}
 		</span>
+	{:else}
+		<span class="text-muted-foreground/60">—</span>
+	{/if}
+{/snippet}
+
+{#snippet duelCell({ take }: { take: TakeOut })}
+	{@const rating = scores[take.id]}
+	{#if rating}
+		<a
+			class={cn(
+				'underline-offset-4 hover:underline',
+				rating.provisional && 'text-muted-foreground'
+			)}
+			href="/duel"
+			title={i18n.t.takes.duelHint(
+				fmtNumber(rating.spread, 0, i18n.locale),
+				rating.wins,
+				rating.losses,
+				rating.ties
+			)}
+			data-testid="row-duel"
+		>
+			{fmtNumber(rating.score, 0, i18n.locale)}
+		</a>
 	{:else}
 		<span class="text-muted-foreground/60">—</span>
 	{/if}

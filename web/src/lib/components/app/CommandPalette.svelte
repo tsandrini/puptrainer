@@ -62,6 +62,7 @@
 		{ key: 'page:import', group: 'pages', label: i18n.t.nav.import, run: to('/import') },
 		{ key: 'page:devices', group: 'pages', label: i18n.t.nav.devices, run: to('/devices') },
 		{ key: 'page:people', group: 'pages', label: i18n.t.nav.people, run: to('/people') },
+		{ key: 'page:duel', group: 'pages', label: i18n.t.nav.duel, run: to('/duel') },
 		...(app.content?.routines ?? []).map((routine) => ({
 			key: `routine:${routine.id}`,
 			group: 'start' as const,

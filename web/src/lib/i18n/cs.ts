@@ -15,7 +15,8 @@ export const cs: Messages = {
 		progress: 'Pokrok',
 		import: 'Import',
 		devices: 'Mikrofony',
-		people: 'Lidé'
+		people: 'Lidé',
+		duel: 'Souboj'
 	},
 	theme: { label: 'Vzhled', system: 'Podle systému', light: 'Světlý', dark: 'Tmavý' },
 	groups: {
@@ -90,7 +91,8 @@ export const cs: Messages = {
 			'r1-unreadable':
 				'První rezonance (R1) se na této nahrávce nečte: hlas je na to příliš vysoký a lehký. Rozbor najde výšku hlasu tam, kde má být rezonance, takže by číslo sledovalo výšku a o hrdle by neříkalo nic. Spolehlivě ukáže R1 šepot.',
 			lighter:
-				'Lehčí než váš běžný hlas: základní tón víc převyšuje harmonické nad sebou. To je „váha“ jdoucí dolů, kam trénink obvykle míří.',
+				'Lehčí než váš běžný hlas: základní tón víc převyšuje harmonické nad sebou. Něco z toho k vyššímu hlasu patří a je v pořádku; lehčí ale neznamená bez konce lepší, sledujte vedle toho plnost.',
+			thin: 'Tenký: vyšší harmonické nesou mnohem méně zvuku než ve vašem běžném hlasu, který je teď hlavně svůj základní tón. Takový hlas zní spíš drobně a dětsky, ať je jakkoli jasný. Nechte výšku trochu klesnout a hlas zpevnit, aniž byste přidávali na hlasitosti.',
 			heavier:
 				'Těžší než váš běžný hlas: harmonické jsou blíž základnímu tónu, jako u pevnějšího nebo hlasitějšího hlasu.',
 			quieter: 'Zřetelně tišší než váš běžný hlas: často znamení zadržování nebo svírání.',
@@ -115,6 +117,7 @@ export const cs: Messages = {
 			brightness_pct: 'Jas',
 			r1_pct: 'První rezonance (R1)',
 			lightness_db: 'Lehkost',
+			fullness_db: 'Plnost',
 			clarity_db: 'Čistota',
 			level_db: 'Hlasitost'
 		},
@@ -129,6 +132,8 @@ export const cs: Messages = {
 				'O kolik výš leží nejnižší rezonance než v nule. Zašedlá je tam, kde je hlas na její přečtení příliš lehký: rozbor tam najde výšku hlasu, ne rezonanci.',
 			lightness_db:
 				'O kolik základní tón převyšuje další harmonickou. Výš znamená lehčí, tenčí hlas: „váha“, o které mluví učitelé, jde dolů.',
+			fullness_db:
+				'O kolik vyšší harmonické dohromady převyšují základní tón. Níž znamená tenčí zvuk, blíž čistému tónu; klesá tam, kde hlas zlehkne.',
 			clarity_db:
 				'Jak zřetelně periodický tón je. Dech a chraplavost ji snižují: pokles tady spolu s růstem lehkosti je vzduch.',
 			level_db: 'Jak je to hlasité, v dB pod plným rozsahem.'
@@ -240,6 +245,10 @@ export const cs: Messages = {
 		origin: 'Zdroj',
 		from: { lab: 'Stránka Nahrát', practice: 'Cvičení' },
 		gone: 'dřívější cvičení',
+		duel: 'Souboj',
+		duelScore: 'Skóre v soubojích',
+		duelHint: (spread: string, wins: number, losses: number, ties: number) =>
+			`±${spread} · výher ${wins}, proher ${losses}, bez rozdílu ${ties}`,
 		comfort: 'Pohodlí',
 		result: 'Výsledek',
 		met: 'splněno',
@@ -251,6 +260,7 @@ export const cs: Messages = {
 			brightness_pct: 'Δ jas',
 			r1_shift_pct: 'Δ R1',
 			lightness_shift_db: 'Δ lehkost',
+			fullness_shift_db: 'Δ plnost',
 			level_shift_db: 'Δ hlasitost',
 			clarity_shift_db: 'Δ čistota'
 		},
@@ -270,6 +280,7 @@ export const cs: Messages = {
 		reanalyse: 'Analyzovat znovu'
 	},
 	take: {
+		duelRank: (rank: number) => `${rank}. místo svého textu v soubojích`,
 		notFound: 'Tato nahrávka neexistuje.',
 		previous: 'Předchozí nahrávka v tabulce ( [ )',
 		next: 'Následující nahrávka v tabulce ( ] )',
@@ -310,7 +321,29 @@ export const cs: Messages = {
 			measures: 'Měření',
 			relations: 'Souvislosti',
 			exercises: 'Cvičení',
-			practice: 'Procvičování'
+			practice: 'Procvičování',
+			taste: 'Vkus'
+		},
+		taste: {
+			score: 'Skóre v soubojích',
+			none: 'Zatím jste nerozhodli žádný souboj. Rozhodněte pár dvojic a tahle záložka ukáže, čemu vaše ucho dává přednost.',
+			lost: 'Skóre ze soubojů se nepodařilo načíst.',
+			toDuel: 'K soubojům',
+			trend: 'Skóre podle dne, kdy byla nahrávka pořízena',
+			trendHelp: [
+				'Každá nahrávka, která byla v souboji, v den svého pořízení a na skóre, které jí dávají vaše odpovědi. Mrak, který doprava stoupá, znamená, že dáváte přednost novějším nahrávkám.',
+				'Skóre je vaše: rozhodovali jste vy. Nahrávka s málo souboji se ještě může hodně pohnout.'
+			],
+			follows: 'Čím se vaše ucho řídí',
+			followsHelp: [
+				'U každé míry, jak těsně s ní jde skóre nahrávek (korelace r, od −1 do +1) přes zde zobrazené nahrávky, které byly v souboji. Míra blízko +1 nebo −1 je ta, kterou vaše ucho odměňuje nebo trestá; míra kolem 0 mu je jedno.',
+				'S hrstkou nahrávek tato čísla hodně kolísají: berte je jako podnět se podívat, pak obě vyneste proti sobě a poslechněte si nahrávky na koncích.'
+			],
+			measure: 'Míra',
+			r: 'r',
+			n: 'Nahrávek',
+			plot: 'Vynést',
+			few: 'Jsou potřeba aspoň čtyři nahrávky se skóre a s danou mírou.'
 		},
 		practiceTab: {
 			none: 'V tomto úseku času není žádné sezení s nahrávkou.',
@@ -449,6 +482,16 @@ export const cs: Messages = {
 				]
 			},
 			{
+				title: 'Souboj',
+				keys: [
+					['A / B', 'přehrát první / druhou nahrávku'],
+					['← / →', 'líp zní první / druhá'],
+					['↓', 'žádný rozdíl'],
+					['Enter', 'další dvojice'],
+					['U', 'vzít poslední odpověď zpět']
+				]
+			},
+			{
 				title: 'Grafy a tabulky',
 				keys: [
 					['Kliknutí', 'na bod: poslechnout jeho nahrávku'],
@@ -544,6 +587,78 @@ export const cs: Messages = {
 		setups:
 			'Nahrávky pocházejí z různých nastavení mikrofonu: rozdíly v rezonanci, sklonu a úrovni mohou být dané nastavením, ne hlasem.',
 		kinds: 'Nahrávky jsou různého druhu: porovnat lze jen některá měření.'
+	},
+	duel: {
+		title: 'Souboj',
+		help: [
+			'Dvě vaše nahrávky stejných slov, jedna po druhé. Řekněte, který hlas se vám líbí víc, nebo že rozdíl neslyšíte. Dokud nevyberete, neukáže se o žádné nic: ani datum, ani číslo.',
+			'Obě hrají stejně hlasitě a přes stejnou část textu. Každá odpověď pohne skóre obou nahrávek. Skóre se počítá ze všech vašich odpovědí najednou, takže nezáleží na pořadí, v jakém rozhodujete: 1500 je průměrná nahrávka a nahrávka o 400 bodů nad jinou vyhraje desetkrát z jedenácti.',
+			'Dvojice, kterou jste rozhodli, se vrátí nejdřív za týden. Jestli řeknete znovu totéž, ukazuje, jak stálé je vaše ucho.',
+			'Potkávají se jen nahrávky stejného hlasu, stejného textu a stejného mikrofonu: jinak byste vybírali mezi větami nebo mikrofony.'
+		],
+		judge: 'Kdo rozhoduje',
+		pool: 'Které nahrávky se potkávají',
+		allKinds: 'Všechny texty',
+		kind: (name: string, count: number) => `${name} (${count})`,
+		free: 'Volná řeč',
+		everyday: 'I běžný hlas',
+		everydayHint:
+			'Vypnuto: potkávají se jen vaše pokusy. Zapnuto: přidají se k nim nahrávky běžného hlasu, což ukáže, jak daleko pokusy došly.',
+		play: (side: string) => `Přehrát ${side}`,
+		stop: (side: string) => `Zastavit ${side}`,
+		loading: 'Načítám nahrávky…',
+		heardFirst: 'Poslechněte si obě, pak vyberte.',
+		prefer: (side: string) => `${side} zní líp`,
+		tie: 'Žádný rozdíl',
+		preferred: 'tuhle jste vybrali',
+		tied: 'Rozdíl jste neslyšeli.',
+		next: 'Další dvojice',
+		undo: 'Vzít zpět',
+		repeat: 'Tuhle dvojici jste už jednou rozhodovali.',
+		points: (value: string) => `${value} b.`,
+		score: 'Skóre',
+		open: 'Otevřít nahrávku',
+		compare: 'Porovnat obě',
+		later: 'nahraná později',
+		differences: 'Čím se liší',
+		none: 'Všechny dvojice z tohoto výběru jste za poslední týden rozhodli. Rozšiřte výběr, nahrajte nový pokus, nebo se vraťte za pár dní.',
+		empty:
+			'Souboj potřebuje dva pokusy stejného textu na jednom mikrofonu. Nahrajte pasáž dvakrát a mohou se tu potkat.',
+		record: 'Nahrát',
+		failed: 'Další dvojici se nepodařilo načíst.',
+		soundFailed: 'Jednu z nahrávek této dvojice se nepodařilo přehrát.',
+		voteFailed: 'Odpověď se nepodařilo uložit. Zkuste to znovu.',
+		retry: 'Zkusit znovu',
+		session: (count: number) =>
+			`${count} ${plural(count, 'souboj', 'souboje', 'soubojů')} při této návštěvě`,
+		board: {
+			title: 'Nejlepší hlasy',
+			help: [
+				'Vaše nahrávky tohoto textu podle skóre, nejlepší první. Číslo za ± říká, o kolik asi může skóre být vedle: zmenšuje se s každým soubojem, kterého se nahrávka účastní.',
+				'Nahrávka s méně než pěti souboji je označená jako předběžná: její místo se ještě může hodně pohnout.'
+			],
+			of: (name: string) => `· ${name}`,
+			rank: '#',
+			take: 'Nahrávka',
+			score: 'Skóre',
+			record: 'V–P–R',
+			recordHint: 'výhry, prohry, bez rozdílu',
+			provisional: 'předběžné',
+			play: 'Přehrát tuto nahrávku',
+			none: 'Žádná nahrávka tohoto textu ještě v souboji nebyla.',
+			lost: 'Skóre se nepodařilo načíst.'
+		},
+		stats: {
+			duels: 'Rozhodnuté souboje',
+			newer: 'Vyhrála pozdější nahrávka',
+			newerHint: (won: number, of: number) =>
+				`V ${won} z ${of} soubojů s vítězem jste dali přednost nahrávce pořízené později. Víc než polovina znamená, že podle vašeho ucha jsou novější nahrávky lepší.`,
+			steady: 'Stejná odpověď při opakování',
+			steadyHint: (same: number, of: number) =>
+				`${same} z ${of} dvojic, které jste slyšeli znovu, dostalo stejnou odpověď jako předtím.`,
+			noneYet: 'zatím nic'
+		},
+		keys: 'A a B přehrají obě nahrávky · ← → vybírají · ↓ žádný rozdíl · Enter další dvojice · U vezme poslední odpověď zpět'
 	},
 	record: {
 		title: 'Nahrát',

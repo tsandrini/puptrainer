@@ -12,7 +12,7 @@
 	// three grids, one per unit, each with its lines in different colours.
 	// Pitch in Hz; the resonances (brightness, the first resonance, and for a
 	// take that starts on a held sound the pitch again) in percent against
-	// the take's zero; the source (lightness, loudness, clarity) in dB against
+	// the take's zero; the source (lightness, fullness, loudness, clarity) in dB against
 	// that zero, or against the middle of the take. The playback position
 	// runs through all three; a click seeks, a drag zooms, and the legend
 	// under each grid says its values at the pointer. The rows come from the
@@ -62,14 +62,15 @@
 		heading?: string;
 	} = $props();
 
-	const SOURCE = ['lightness_db', 'level_db', 'clarity_db'] as const;
+	const SOURCE = ['lightness_db', 'fullness_db', 'level_db', 'clarity_db'] as const;
 	const COLOR: Record<string, string> = {
 		pitch_hz: 'var(--series-1)',
 		brightness_pct: 'var(--series-2)',
 		r1_pct: 'var(--series-3)',
 		lightness_db: 'var(--series-4)',
 		level_db: 'var(--series-5)',
-		clarity_db: 'var(--series-6)'
+		clarity_db: 'var(--series-6)',
+		fullness_db: 'var(--series-7)'
 	};
 	const id = $props.id();
 

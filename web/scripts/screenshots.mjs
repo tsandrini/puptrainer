@@ -398,8 +398,9 @@ async function upload(samples, meta) {
 /**
  * Fills the empty API with a week of takes. Ends the script when the API is not empty.
  *
- * @returns {Promise<{ me: number, friend: number, everyday: string, attempt: string }>}
- *     What the pages are found by: the two people, and the last day's two takes.
+ * @returns {Promise<{ me: number, friend: number, everyday: string, attempt: string, attempts: string[] }>}
+ *     What the pages are found by: the two people, the last day's two takes, and every
+ *     attempt at the passage, oldest first.
  */
 async function seed() {
 	if ((await request('takes?limit=1')).length) {
@@ -423,7 +424,7 @@ async function seed() {
 	const moment = (ago, hours, minutes) =>
 		new Date(LAST_DAY - ago * DAY + (hours * 60 + minutes) * 60_000).toISOString();
 	const base = { device_id: device.id, item: 'passage', language: 'en', content_ref: text };
-	const found = { me: me.id, friend: friend.id, everyday: '', attempt: '' };
+	const found = { me: me.id, friend: friend.id, everyday: '', attempt: '', attempts: [] };
 
 	for (let day = 0; day < 7; day++) {
 		const ago = 6 - day;
@@ -439,6 +440,7 @@ async function seed() {
 			recorded_at: moment(ago, 9, 5 + Math.floor(random() * 15))
 		});
 		[found.everyday, found.attempt] = [plain.id, tried.id];
+		found.attempts.push(tried.id);
 		if (day === 0) {
 			await upload(vowels(everyday(random)), {
 				device_id: device.id,
@@ -510,11 +512,33 @@ async function analyse() {
 	stop();
 }
 
+/**
+ * Judges duels between the attempts as a listener would who mostly likes the later
+ * (brighter, fuller) ones, now and then the earlier one, once neither. Some pairs are
+ * left unheard: one of them is the pair the photograph shows.
+ *
+ * @param {string[]} attempts The attempts at one text, oldest first.
+ */
+async function judge(attempts) {
+	for (let first = 0; first < attempts.length; first++) {
+		for (let second = first + 1; second < attempts.length; second++) {
+			if ((first + second) % 4 === 0) continue;
+			const upset = (3 * first + second) % 5 === 0;
+			await post('duels', {
+				take_a_id: attempts[first],
+				take_b_id: attempts[second],
+				outcome: first === 2 && second === 3 ? 'tie' : upset ? 'a' : 'b'
+			});
+		}
+	}
+}
+
 // --- the photographs
 
 const found = await seed();
 console.log('analysing');
 await analyse();
+await judge(found.attempts);
 
 const scratch = mkdtempSync(join(tmpdir(), 'puptrainer-screenshots-'));
 const microphone = join(scratch, 'voice.wav');
@@ -579,6 +603,24 @@ try {
 		dark: true,
 		ready: '[data-testid=compare-traces] canvas',
 		then: (page) => page.click('[data-testid=compare-align]')
+	});
+	await shoot('showcase_duel', '/duel', {
+		height: 700,
+		ready: '[data-testid=duel-card]',
+		then: async (page) => {
+			const play = '[data-testid=duel-play]';
+			await page.waitForFunction(
+				(selector) => document.querySelectorAll(`${selector}:not([disabled])`).length === 2,
+				play
+			);
+			await page.locator(play).first().click();
+			await page.waitForSelector(`[data-side=a] ${play}[data-sounding=true]`);
+			await page.keyboard.press('b');
+			await page.waitForSelector(`[data-side=b] ${play}[data-sounding=true]`);
+			await page.keyboard.press('ArrowRight');
+			await page.waitForSelector('[data-testid=duel-arena][data-state=revealed]');
+			await page.waitForSelector('[data-testid=duel-rank]');
+		}
 	});
 	await shoot('showcase_record', '/record', {
 		ready: '[data-testid=what]',

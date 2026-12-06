@@ -8,6 +8,11 @@ import type {
 	Content,
 	DeviceIn,
 	DeviceOut,
+	DuelIn,
+	DuelKind,
+	DuelOut,
+	DuelPair,
+	DuelScored,
 	Health,
 	MeasureDef,
 	MetricDef,
@@ -15,6 +20,7 @@ import type {
 	PersonOut,
 	PracticeIn,
 	PracticeOut,
+	Ratings,
 	Reference,
 	Requeued,
 	Series,
@@ -79,6 +85,34 @@ export const makeDefaultPerson = (id: number) => postJson<PersonOut[]>(`people/$
 /** Deletes a person; one with takes only together with them and their recordings. */
 export const deletePerson = (id: number, withTakes: boolean) =>
 	api(`people/${id}${query({ takes: withTakes ? 'true' : undefined })}`, { method: 'DELETE' });
+
+/** Which takes may meet in a duel: whose voice, with the everyday voice or not, recorded when. */
+export type DuelPool = {
+	person_id?: number;
+	everyday?: boolean;
+	/** Recorded at or after this moment (ISO). */
+	since?: string;
+	/** Recorded at or before this moment (ISO). */
+	until?: string;
+};
+const poolQuery = (pool: DuelPool) => ({ ...pool, everyday: pool.everyday ? 'true' : undefined });
+
+/** The kinds of take a pool holds (one voice, text and microphone each), the largest first. */
+export const fetchDuelPool = (pool: DuelPool = {}) =>
+	getJson<DuelKind[]>(`duels/pool${query(poolQuery(pool))}`);
+/** The next pair for a judge to hear; null when no two takes of the pool can meet now. */
+export const fetchNextDuel = (pool: DuelPool & { judge_id?: number; kind?: string } = {}) =>
+	getJson<DuelPair | null>(`duels/next${query(poolQuery(pool))}`);
+/** Stores a judged duel; a retry with the same `client_id` stores nothing twice. */
+export const createDuel = (body: DuelIn) => postJson<DuelScored>('duels', body);
+/** The duels judged so far, the newest first. */
+export const fetchDuels = (judgeId?: number) =>
+	getJson<DuelOut[]>(`duels${query({ judge_id: judgeId })}`);
+/** Takes a duel back. */
+export const deleteDuel = (id: number) => api(`duels/${id}`, { method: 'DELETE' });
+/** Every duelled take's score, best first: one judge's, or everyone's together. */
+export const fetchRatings = (judgeId?: number) =>
+	getJson<Ratings>(`ratings${query({ judge_id: judgeId })}`);
 
 export type TakeFilter = {
 	item?: string;

@@ -88,6 +88,7 @@
 	--series-4: #eda100;
 	--series-5: #e87ba4;
 	--series-6: #008300;
+	--series-7: #7a5ce0;
 	--highlight: #ffe59a;
 	--chart-grid: oklch(0.93 0.012 345);
 	--chart-band: oklch(0.56 0.2 355 / 9%);
@@ -123,6 +124,7 @@
 	--series-4: #c98500;
 	--series-5: #d55181;
 	--series-6: #2f9e2f;
+	--series-7: #8f73ea;
 	--highlight: #6b5413;
 	--chart-grid: oklch(1 0 0 / 9%);
 	--chart-band: oklch(0.75 0.14 355 / 12%);
@@ -161,6 +163,7 @@
 	--color-series-4: var(--series-4);
 	--color-series-5: var(--series-5);
 	--color-series-6: var(--series-6);
+	--color-series-7: var(--series-7);
 	--color-highlight: var(--highlight);
 	--color-chart-grid: var(--chart-grid);
 	--color-chart-band: var(--chart-band);

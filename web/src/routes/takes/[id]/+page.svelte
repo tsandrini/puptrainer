@@ -10,12 +10,13 @@
 	import {
 		analyseTake,
 		deleteTake,
+		fetchRatings,
 		fetchTake,
 		fetchTrace,
 		takeAudioUrl,
 		updateTake
 	} from '#lib/api/index.js';
-	import type { Intent, Item, TakeOut, Trace, VowelSegment } from '#lib/api/types.js';
+	import type { Intent, Item, Rating, TakeOut, Trace, VowelSegment } from '#lib/api/types.js';
 	import { app } from '#lib/app.svelte.js';
 	import TakeReview from '#lib/components/audio/TakeReview.svelte';
 	import AnalysisBadge from '#lib/components/app/AnalysisBadge.svelte';
@@ -25,6 +26,7 @@
 	import PersonMark from '#lib/components/app/PersonMark.svelte';
 	import PersonSelect from '#lib/components/app/PersonSelect.svelte';
 	import ReadingView from '#lib/components/app/ReadingView.svelte';
+	import SwordsIcon from '@lucide/svelte/icons/swords';
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -41,6 +43,8 @@
 	/** Where this take sits in the list it was opened from (the takes table as it stood). */
 	const trail = $derived(trailAround(id));
 	let take = $state.raw<TakeOut | null>(null);
+	/** Where the take stands in the default person's duels; null when it was in none. */
+	let rating = $state.raw<Rating | null>(null);
 	let trace = $state.raw<Trace | null>(null);
 	let missing = $state(false);
 	let error = $state<string | null>(null);
@@ -120,6 +124,18 @@
 		take = null;
 		trace = null;
 		void load(true);
+	});
+	$effect(() => {
+		const [judge, shown] = [app.me?.id, id];
+		rating = null;
+		if (judge === undefined) return;
+		void fetchRatings(judge)
+			.then((found) => {
+				if (shown === id) rating = found.ratings.find((r) => r.take_id === shown) ?? null;
+			})
+			.catch(() => {
+				// NOTE: the page stands without its place in the duels
+			});
 	});
 
 	$effect(() => {
@@ -236,6 +252,23 @@
 				<PersonMark shape={shapeOf(app.people, other.id)} class="text-primary" />
 				{other.name}
 			</span>
+		{/if}
+		{#if rating}
+			<a
+				class="flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-0.5 text-sm shadow-xs hover:border-primary/50"
+				href="/duel"
+				title={i18n.t.takes.duelHint(
+					fmtNumber(rating.spread, 0, i18n.locale),
+					rating.wins,
+					rating.losses,
+					rating.ties
+				)}
+				data-testid="take-duel"
+			>
+				<SwordsIcon class="size-3.5 text-muted-foreground" />
+				<span class="font-bold tabular-nums">{fmtNumber(rating.score, 0, i18n.locale)}</span>
+				<span class="text-muted-foreground">{i18n.t.take.duelRank(rating.rank)}</span>
+			</a>
 		{/if}
 		<span class="ml-auto text-sm text-muted-foreground">
 			{fmtDateTime(take.recorded_at, i18n.locale)} · {i18n.t.intent[take.intent]} · {take.device_name}

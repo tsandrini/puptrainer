@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import type { DuelScored, Ratings, TakeOut } from './api/types.js';
+import { boardOf, later, moved, revealed, REVEALED, share, winner } from './duel.js';
+
+const duel = (scores: [number, number, number, number]): DuelScored => ({
+	id: 1,
+	created_at: '2026-12-06T10:00:00Z',
+	take_a_id: 'a',
+	take_b_id: 'b',
+	outcome: 'a',
+	judge_id: 1,
+	a_before: scores[0],
+	a_after: scores[1],
+	b_before: scores[2],
+	b_after: scores[3]
+});
+
+const take = (over: Partial<TakeOut>): TakeOut =>
+	({ recorded_at: '2026-12-01T10:00:00Z', metrics: {}, reading: null, ...over }) as TakeOut;
+
+describe('duels', () => {
+	it('says how far an answer moved a score, as the rounded numbers show it', () => {
+		const scored = duel([1500, 1561.6, 1499.6, 1438.4]);
+		expect(moved(scored, 'a')).toBe(62);
+		// 1500 → 1438 on the page, so 62 and not the 61 the raw difference rounds to
+		expect(moved(scored, 'b')).toBe(-62);
+	});
+
+	it('takes shares only of something', () => {
+		expect(share(3, 4)).toBe(75);
+		expect(share(0, 0)).toBeNull();
+	});
+
+	it('names the preferred side, and nobody for a tie', () => {
+		expect(winner('a')).toBe('a');
+		expect(winner('b')).toBe('b');
+		expect(winner('tie')).toBeNull();
+	});
+
+	it('lists a kind’s ratings in the order they came', () => {
+		const rating = (take_id: string, kind: string) => ({ take_id, kind }) as Ratings['ratings'][0];
+		const ratings = {
+			ratings: [rating('x', 'k'), rating('y', 'other'), rating('z', 'k')]
+		} as Ratings;
+		expect(boardOf(ratings, 'k').map((r) => r.take_id)).toEqual(['x', 'z']);
+		expect(boardOf(ratings, null)).toHaveLength(3);
+		expect(boardOf(null, 'k')).toEqual([]);
+	});
+
+	it('reads a revealed number from the metrics or from the reading', () => {
+		const one = take({
+			metrics: { pitch_median_hz: 199 },
+			reading: {
+				basis: 'same-text',
+				takes: 5,
+				shifts: [{ key: 'fullness_shift_db', value: -4.2, everyday: -1, wobble: 0.5 }],
+				notes: []
+			}
+		});
+		const row = (key: string) => REVEALED.find((r) => r.key === key)!;
+		expect(revealed(one, row('pitch_median_hz'))).toBe(199);
+		expect(revealed(one, row('fullness_shift_db'))).toBe(-4.2);
+		expect(revealed(one, row('brightness_pct'))).toBeNull();
+		expect(revealed(take({}), row('pitch_above_220_pct'))).toBeNull();
+	});
+
+	it('knows which take was recorded later', () => {
+		const early = take({});
+		const late = take({ recorded_at: '2026-12-03T10:00:00Z' });
+		expect(later(early, late)).toBe('b');
+		expect(later(late, early)).toBe('a');
+		expect(later(early, early)).toBeNull();
+	});
+});

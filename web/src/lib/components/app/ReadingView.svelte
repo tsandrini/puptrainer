@@ -39,6 +39,9 @@
 	const bright = $derived(shiftOf(reading, 'brightness_pct'));
 	const first = $derived(shiftOf(reading, 'r1_shift_pct'));
 	const light = $derived(shiftOf(reading, 'lightness_shift_db'));
+	const full = $derived(shiftOf(reading, 'fullness_shift_db'));
+	/** The weight of the voice beside its pitch: how light, how full; whichever was read. */
+	const weight = $derived([light, full].flatMap((shift) => shift ?? []));
 	/** The first resonance was measured, but the voice is too light for it to mean anything. */
 	const unreadable = $derived(reading.notes.includes('r1-unreadable'));
 	const cost = $derived(
@@ -81,7 +84,8 @@
 							title={i18n.t.targets.pitch}
 							text={[
 								i18n.pick(def('pitch_shift_st')?.descriptions),
-								light ? `${title(light.key)}: ${i18n.pick(def(light.key)?.descriptions)}` : ''
+								light ? `${title(light.key)}: ${i18n.pick(def(light.key)?.descriptions)}` : '',
+								full ? `${title(full.key)}: ${i18n.pick(def(full.key)?.descriptions)}` : ''
 							]}
 						/>
 					</h3>
@@ -96,15 +100,15 @@
 					{#if scatter(pitch)}
 						· {scatter(pitch)}{/if}
 				</p>
-				{#if light}
+				{#each weight as shift (shift.key)}
 					<p class="mt-2 text-sm tabular-nums">
-						<span class="font-semibold">{title(light.key)}:</span>
-						<span class="font-extrabold" data-shift={light.key}>{amount(light)}</span>
-						{#if scatter(light)}
-							<span class="text-xs text-muted-foreground">· {scatter(light)}</span>
+						<span class="font-semibold">{title(shift.key)}:</span>
+						<span class="font-extrabold" data-shift={shift.key}>{amount(shift)}</span>
+						{#if scatter(shift)}
+							<span class="text-xs text-muted-foreground">· {scatter(shift)}</span>
 						{/if}
 					</p>
-				{/if}
+				{/each}
 			</div>
 		{/if}
 

@@ -16,8 +16,16 @@
 	// fitted line and the exercises are one person's (`focus`).
 	import RotateIcon from '@lucide/svelte/icons/rotate-ccw';
 	import { goto } from '$app/navigation';
-	import { fetchAllTakes, fetchPracticeList } from '#lib/api/index.js';
-	import type { Item, MeasureDef, MetricDef, PracticeOut, TakeOut, Zone } from '#lib/api/types.js';
+	import { fetchAllTakes, fetchPracticeList, fetchRatings } from '#lib/api/index.js';
+	import type {
+		Item,
+		MeasureDef,
+		MetricDef,
+		PracticeOut,
+		Ratings,
+		TakeOut,
+		Zone
+	} from '#lib/api/types.js';
 	import { app } from '#lib/app.svelte.js';
 	import type { Voice } from '#lib/charts.js';
 	import DateRange from '#lib/components/app/DateRange.svelte';
@@ -64,6 +72,7 @@
 	import { PROGRESS_TABS } from '#lib/progress/tabs.js';
 	import { tipCard, type TipRow } from '#lib/progress/tip.js';
 	import { decodeRange, encodeRange, inRange } from '#lib/range.js';
+	import { share } from '#lib/duel.js';
 	import { median, pearson } from '#lib/stats.js';
 	import { ROLE, TARGETS, shiftOf } from '#lib/targets.js';
 	import { cn } from '#lib/utils.js';
@@ -90,9 +99,20 @@
 		'brightness_pct',
 		'r1_shift_pct',
 		'lightness_shift_db',
+		'fullness_shift_db',
 		'level_shift_db',
 		'clarity_shift_db'
 	];
+	/** Which of the theme's series hues a distance wears (fullness came last, and took the seventh). */
+	const HUE: Record<string, number> = {
+		pitch_shift_st: 0,
+		brightness_pct: 1,
+		r1_shift_pct: 2,
+		lightness_shift_db: 3,
+		level_shift_db: 4,
+		clarity_shift_db: 5,
+		fullness_shift_db: 6
+	};
 	/** Recording-quality numbers say nothing about the voice; they stay on the take's page. */
 	const SKIP = new Set(['recording']);
 	/** The least a distance's axis spans, by unit: less is not blown up. */
@@ -116,6 +136,10 @@
 	let sessions = $state.raw<PracticeOut[]>([]);
 	/** The list of sessions could not be read: its tab says so instead of "none". */
 	let sessionsLost = $state(false);
+	/** The default person's duel scores; null until they are read, or without any. */
+	let ratings = $state.raw<Ratings | null>(null);
+	/** The scores could not be read: the Taste tab says so instead of "none". */
+	let ratingsLost = $state(false);
 	/** The takes inside the scatter's selection rectangle. */
 	let picked = $state.raw<string[]>([]);
 	const now = Date.now();
@@ -123,7 +147,7 @@
 	/** The tab that is open; only its charts are drawn. */
 	const tab = $derived((PROGRESS_TABS as readonly string[]).includes(v.tab) ? v.tab : 'voice');
 	const palette = $derived(colours.value);
-	const hue = (key: string) => palette.series[Math.max(SHIFTS.indexOf(key), 0)];
+	const hue = (key: string) => palette.series[HUE[key] ?? 0];
 	const range = $derived(decodeRange(v.range));
 	const device = $derived(app.devices.find((d) => `${d.id}` === v.mic) ?? app.devices[0] ?? null);
 	const at = (take: TakeOut) => Date.parse(take.recorded_at);
@@ -277,9 +301,12 @@
 			unit: 'dB',
 			signed: true,
 			least: LEAST.dB,
-			lines: ['lightness_shift_db', 'level_shift_db', 'clarity_shift_db'].flatMap((key) =>
-				lines(key)
-			),
+			lines: [
+				'lightness_shift_db',
+				'fullness_shift_db',
+				'level_shift_db',
+				'clarity_shift_db'
+			].flatMap((key) => lines(key)),
 			weight: 1.25
 		}
 	]);
@@ -619,6 +646,28 @@
 		};
 	}
 
+	// --- what the learner's ear prefers: the scores their duels add up to
+	/** The key the duel score goes by among the measures. */
+	const SCORE = 'duel_score';
+	/**
+	 * The metrics the scores are held against besides the distances: those with no distance
+	 * of their own (on one text a distance and its metric differ by a constant, and say the same).
+	 */
+	const FOLLOWED = ['pitch_above_220_pct', 'pitch_above_250_pct', 'pitch_sd_st', 'hnr_db'];
+	const scores = $derived(
+		Object.fromEntries((ratings?.ratings ?? []).map((rating) => [rating.take_id, rating]))
+	);
+	const scoreOf = (take: TakeOut): number | null => scores[take.id]?.score ?? null;
+	/** The shown takes of the focus person that have been in a duel. */
+	const duelled = $derived(own.filter((take) => scores[take.id]));
+	const scorePanel = $derived<Panel>({
+		key: SCORE,
+		title: '',
+		unit: '',
+		least: 200,
+		lines: perPerson(`${SCORE}:`, () => i18n.t.progress.taste.score, palette.series[0], scoreOf)
+	});
+
 	// --- the measures against each other
 	const choices = $derived<Choice[]>([
 		...SHIFTS.filter((key) => shown.some((t) => shiftOf(t.reading, key))).map((key) => ({
@@ -630,6 +679,17 @@
 			of: (take: TakeOut) => shiftOf(take.reading, key)?.value ?? null,
 			text: (value: number) => amount(value, key)
 		})),
+		...(shown.some((take) => scores[take.id])
+			? [
+					{
+						key: SCORE,
+						title: i18n.t.progress.taste.score,
+						unit: '',
+						of: scoreOf,
+						text: (value: number) => fmtNumber(value, 0, i18n.locale)
+					}
+				]
+			: []),
 		...metrics.map((metric) => ({
 			key: metric.key,
 			title: i18n.pick(metric.titles) || metric.key,
@@ -666,7 +726,7 @@
 	const together = $derived(pearson(fitted.map((p) => [p.x, p.y] as const)));
 	/** The distances against each other: r and the number of takes for every pair. */
 	const grid = $derived.by(() => {
-		const list = choices.filter((c) => SHIFTS.includes(c.key));
+		const list = choices.filter((c) => SHIFTS.includes(c.key) || c.key === SCORE);
 		return {
 			list,
 			cells: list.flatMap((a, x) =>
@@ -681,6 +741,20 @@
 		};
 	});
 	const inBox = $derived(picked.flatMap((id) => byId[id] ?? []));
+	/** How closely the duel scores go with each measure, the closest first. */
+	const follows = $derived(
+		choices
+			.filter((choice) => SHIFTS.includes(choice.key) || FOLLOWED.includes(choice.key))
+			.flatMap((choice) => {
+				const pairs = duelled.flatMap((take): [number, number][] => {
+					const [value, score] = [choice.of(take), scoreOf(take)];
+					return value === null || score === null ? [] : [[value, score]];
+				});
+				const r = pairs.length >= 4 ? pearson(pairs) : null;
+				return r === null ? [] : [{ choice, r, n: pairs.length }];
+			})
+			.sort((a, b) => Math.abs(b.r) - Math.abs(a.r))
+	);
 
 	// --- what each exercise was judged on
 	const drills = $derived(
@@ -772,6 +846,14 @@
 			.catch(() => {
 				// NOTE: the shell says when the API is away
 			});
+	});
+	$effect(() => {
+		// NOTE: the scores are the default person's as the judge, once it is known who that is
+		const judge = app.me?.id;
+		if (judge === undefined) return;
+		void fetchRatings(judge)
+			.then((found) => (ratings = found))
+			.catch(() => (ratingsLost = true));
 	});
 </script>
 
@@ -926,7 +1008,7 @@
 				{:else}
 					<div class="space-y-3" data-testid="against-everyday">
 						{@render oneOnly('')}
-						<div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" data-testid="tiles">
+						<div class="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7" data-testid="tiles">
 							{#each tiles as tile (tile.key)}
 								<StatTile
 									title={title(tile.key)}
@@ -1069,6 +1151,126 @@
 							</section>
 						{/each}
 					</div>
+				{/if}
+			</div>
+		{/if}
+
+		{#if tab === 'taste'}
+			<div role="tabpanel" data-testid="panel-taste">
+				{#if ratingsLost}
+					<div data-testid="taste-lost"><Empty text={i18n.t.progress.taste.lost} /></div>
+				{:else if ratings !== null && !ratings.duels}
+					<Empty text={i18n.t.progress.taste.none}>
+						<Button href="/duel">{i18n.t.progress.taste.toDuel}</Button>
+					</Empty>
+				{:else if ratings !== null}
+					{@const newer = share(ratings.newer_won, ratings.decided)}
+					{@const steady = share(ratings.agreed, ratings.repeats)}
+					<div class="space-y-3">
+						<div class="grid grid-cols-2 gap-3 md:grid-cols-3" data-testid="taste-tiles">
+							<StatTile
+								title={i18n.t.duel.stats.duels}
+								value={fmtNumber(ratings.duels, 0, i18n.locale)}
+							/>
+							<StatTile
+								title={i18n.t.duel.stats.newer}
+								value={newer === null ? '–' : fmtNumber(newer, 0, i18n.locale)}
+								unit={newer === null ? '' : '%'}
+								note={newer === null ? i18n.t.duel.stats.noneYet : undefined}
+							>
+								<Help
+									title={i18n.t.duel.stats.newer}
+									text={i18n.t.duel.stats.newerHint(ratings.newer_won, ratings.decided)}
+								/>
+							</StatTile>
+							<StatTile
+								title={i18n.t.duel.stats.steady}
+								value={steady === null ? '–' : fmtNumber(steady, 0, i18n.locale)}
+								unit={steady === null ? '' : '%'}
+								note={steady === null ? i18n.t.duel.stats.noneYet : undefined}
+							>
+								<Help
+									title={i18n.t.duel.stats.steady}
+									text={i18n.t.duel.stats.steadyHint(ratings.agreed, ratings.repeats)}
+								/>
+							</StatTile>
+						</div>
+						<div class="grid gap-3 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+							<ChartCard
+								title={i18n.t.progress.taste.trend}
+								sub={i18n.t.progress.takes(duelled.length)}
+								help={{ text: i18n.t.progress.taste.trendHelp, children: voiceKey }}
+								name="taste-score"
+								height={320}
+								option={(frame) => frameOf([scorePanel], frame, { mark, slider: true })}
+								table={tableOf(duelled, [{ header: i18n.t.progress.taste.score, of: scoreOf }])}
+								onpick={pick(shown)}
+							/>
+							<section class="panel overflow-x-auto p-3" data-testid="taste-follows">
+								<h2 class="mb-2 flex items-center gap-1 text-sm font-bold">
+									{i18n.t.progress.taste.follows}
+									<Help
+										title={i18n.t.progress.taste.follows}
+										text={i18n.t.progress.taste.followsHelp}
+										wide
+									/>
+								</h2>
+								{#if follows.length}
+									<table class="w-full text-sm">
+										<thead>
+											<tr class="text-left text-xs text-muted-foreground">
+												<th class="py-1 font-semibold">{i18n.t.progress.taste.measure}</th>
+												<th class="py-1 text-right font-semibold">{i18n.t.progress.taste.r}</th>
+												<th class="w-1/3 py-1"></th>
+												<th class="py-1 text-right font-semibold">{i18n.t.progress.taste.n}</th>
+												<th class="py-1"></th>
+											</tr>
+										</thead>
+										<tbody>
+											{#each follows as found (found.choice.key)}
+												<tr class="border-t" data-follows={found.choice.key}>
+													<td class="py-1.5 pr-2">{found.choice.title}</td>
+													<td class="py-1.5 text-right font-bold tabular-nums">
+														{fmtSigned(found.r, 2, i18n.locale)}
+													</td>
+													<td class="px-2 py-1.5">
+														<div class="relative h-2 rounded-full bg-muted">
+															<div
+																class="absolute inset-y-0 rounded-full bg-primary"
+																style:left="{found.r < 0 ? 50 + 50 * found.r : 50}%"
+																style:width="{50 * Math.abs(found.r)}%"
+															></div>
+															<div class="absolute inset-y-0 left-1/2 w-px bg-border"></div>
+														</div>
+													</td>
+													<td class="py-1.5 text-right text-muted-foreground tabular-nums">
+														{found.n}
+													</td>
+													<td class="py-1.5 text-right">
+														<Button
+															variant="ghost"
+															size="sm"
+															onclick={() => {
+																v.x = found.choice.key;
+																v.y = SCORE;
+																v.tab = 'relations';
+															}}
+														>
+															{i18n.t.progress.taste.plot}
+														</Button>
+													</td>
+												</tr>
+											{/each}
+										</tbody>
+									</table>
+								{:else}
+									<p class="text-sm text-muted-foreground">{i18n.t.progress.taste.few}</p>
+								{/if}
+							</section>
+						</div>
+					</div>
+				{:else}
+					<p class="text-muted-foreground">{i18n.t.common.loading}</p>
 				{/if}
 			</div>
 		{/if}

@@ -22,7 +22,7 @@ export type Palette = {
 	border: string;
 	card: string;
 	popover: string;
-	/** The six series hues, in the theme's order. */
+	/** The series hues, in the theme's order. */
 	series: string[];
 	good: string;
 	warning: string;
