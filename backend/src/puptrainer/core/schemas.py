@@ -345,6 +345,7 @@ class ReadingNote(StrEnum):
     R1_UNREADABLE = "r1-unreadable"
     LIGHTER = "lighter"
     HEAVIER = "heavier"
+    THIN = "thin"
     QUIETER = "quieter"
     LESS_CLEAR = "less-clear"
 
@@ -540,8 +541,8 @@ class TraceRow(Schema):
     """One measure of a take over time.
 
     Attributes:
-        key: `pitch_hz`, `brightness_pct`, `r1_pct`, `lightness_db`, `clarity_db` or
-            `level_db`.
+        key: `pitch_hz`, `brightness_pct`, `r1_pct`, `lightness_db`, `fullness_db`,
+            `clarity_db` or `level_db`.
         values: One value per step of the trace; `None` where there is nothing to read.
     """
 
@@ -1047,6 +1048,173 @@ class Content(Schema):
     skills: list[SkillDef] = []
     exercises: list[Exercise] = []
     routines: list[Routine] = []
+
+
+class DuelOutcome(StrEnum):
+    """What a judge said of two takes: the first, the second, or no preference."""
+
+    A = "a"
+    B = "b"
+    TIE = "tie"
+
+
+class DuelIn(Schema):
+    """A judged duel, to store.
+
+    Attributes:
+        take_a_id: One take.
+        take_b_id: The other; it must be of the same kind (the same voice, words and
+            microphone setup).
+        outcome: Which one the judge liked better, or neither.
+        judge_id: Who judged; the default person when unset.
+        client_id: An id made by the browser, so a retried request stores nothing twice.
+    """
+
+    take_a_id: str
+    take_b_id: str
+    outcome: DuelOutcome
+    judge_id: int | None = None
+    client_id: str | None = Field(default=None, min_length=8, max_length=64)
+
+
+class DuelOut(Schema):
+    """A stored duel.
+
+    Attributes:
+        id: The duel.
+        created_at: When it was judged.
+        take_a_id: One take.
+        take_b_id: The other.
+        outcome: Which one the judge liked better, or neither.
+        judge_id: Who judged.
+    """
+
+    id: int
+    created_at: datetime
+    take_a_id: str
+    take_b_id: str
+    outcome: DuelOutcome
+    judge_id: int
+
+
+class DuelScored(DuelOut):
+    """A duel just judged, with what it did to the two takes' scores for its judge.
+
+    Attributes:
+        a_before: The first take's score before this duel.
+        a_after: And after it.
+        b_before: The second take's score before this duel.
+        b_after: And after it.
+    """
+
+    a_before: float
+    a_after: float
+    b_before: float
+    b_after: float
+
+
+class DuelSide(Schema):
+    """One take of a pair to hear, and how to play it.
+
+    Attributes:
+        take_id: The take.
+        start_s: Where the stretch to play starts.
+        duration_s: How long it is.
+        gain_db: How much to turn it up or down so both takes play equally loud.
+    """
+
+    take_id: str
+    start_s: float
+    duration_s: float
+    gain_db: float
+
+
+class DuelPair(Schema):
+    """The next pair for a judge to hear.
+
+    Attributes:
+        a: The take to show first.
+        b: The take to show second.
+        kind: What the two have in common (the key of their kind).
+        repeat: Whether this judge has judged the pair before.
+        pool: How many takes the pair was drawn from.
+    """
+
+    a: DuelSide
+    b: DuelSide
+    kind: str
+    repeat: bool
+    pool: int
+
+
+class DuelKind(Schema):
+    """Takes that can meet each other in a duel: one voice, one text, one microphone setup.
+
+    Attributes:
+        kind: The key of the kind.
+        item: What its takes contain.
+        language: The language they are spoken in.
+        content_ref: The text they read; unset for free speech.
+        device_id: The microphone setup they were recorded on.
+        takes: How many takes of it are in the pool.
+    """
+
+    kind: str
+    item: Item
+    language: str | None
+    content_ref: str | None
+    device_id: int
+    takes: int
+
+
+class Rating(Schema):
+    """Where a take stands after its duels.
+
+    Attributes:
+        take_id: The take.
+        kind: The key of its kind; takes are ranked within one kind.
+        score: On Elo's scale: 1500 is average, 400 points is ten to one.
+        spread: About how far the score may be off (one standard error, same points).
+        games: How many duels it was in.
+        wins: How many it won.
+        losses: How many it lost.
+        ties: How many ended with no preference.
+        provisional: Whether it has too few duels for its score to mean much.
+        rank: Its place among the takes of its kind, 1 the best; provisional ones too.
+    """
+
+    take_id: str
+    kind: str
+    score: float
+    spread: float
+    games: int
+    wins: int
+    losses: int
+    ties: int
+    provisional: bool
+    rank: int
+
+
+class Ratings(Schema):
+    """The scores of every take that was in a duel. Computed, never stored.
+
+    Attributes:
+        judge_id: Whose duels they are fitted from; unset for everyone's together.
+        duels: How many duels that is.
+        ratings: The takes, best first.
+        repeats: How many times a pair was judged again by the same judge.
+        agreed: How many of those answers repeated the answer before.
+        decided: How many duels had a winner and two takes recorded at different times.
+        newer_won: In how many of those the take recorded later was preferred.
+    """
+
+    judge_id: int | None
+    duels: int
+    ratings: list[Rating]
+    repeats: int
+    agreed: int
+    decided: int
+    newer_won: int
 
 
 class Login(Schema):

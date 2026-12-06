@@ -76,7 +76,14 @@ beyond = "children's voices"
 
 [lightness_shift_db]
 title = "Lightness"
-description = "How much further the fundamental stands above the second harmonic than in your everyday voice on the same words (H1–H2). Higher is a lighter, thinner source: the “weight” teachers speak of, going down. With a lower clarity beside it, part of it is air."
+description = "How much further the fundamental stands above the second harmonic than in your everyday voice on the same words (H1–H2). Higher is a lighter, thinner source: the “weight” teachers speak of, going down. Lighter is not better without end: see fullness. With a lower clarity beside it, part of it is air."
+
+[fullness_shift_db]
+title = "Fullness"
+description = "How much more the overtones carry, against the fundamental, than in your everyday voice on the same words. Negative is a thinner sound: a higher, lighter voice always gives some of it up; from about 6 dB down the voice is mostly its fundamental and tends to sound thin and childlike."
+
+[fullness_shift_db.zones]
+thin = "thin: mostly the fundamental"
 
 [level_shift_db]
 title = "Loudness"

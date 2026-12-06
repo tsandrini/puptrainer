@@ -46,6 +46,11 @@ R1_TYPICAL_PCT = (8.0, 29.0)
 LIGHTER_DB = 3.0
 """A lead of the fundamental this much above the everyday one is called lighter (the
 everyday takes of one text lie within about a decibel of each other)."""
+THIN_DB = 6.0
+"""Overtones this far below where they stand against the fundamental in the everyday
+voice make a take thin. Provisional: on the first learner's takes the voice they prefer
+lost about 4 dB and the ones they called childlike 6 to 8; to be read again against what
+they choose in duels."""
 QUIETER_DB = 3.0
 LESS_CLEAR_DB = 2.0
 
@@ -70,6 +75,12 @@ READING_MEASURES: tuple[MeasureDef, ...] = (
         ],
     ),
     MeasureDef(key="lightness_shift_db", unit="dB", decimals=1),
+    MeasureDef(
+        key="fullness_shift_db",
+        unit="dB",
+        decimals=1,
+        zones=[Zone(key="thin", high=-THIN_DB)],
+    ),
     MeasureDef(key="level_shift_db", unit="dB", decimals=1),
     MeasureDef(key="clarity_shift_db", unit="dB", decimals=1),
 )
@@ -187,13 +198,14 @@ def read(take: Voice, everyday: Sequence[Voice]) -> Reading | None:
 
     Returns:
         The take's distance from the everyday voice in pitch, brightness (F2 to F4), the
-        first resonance, lightness, level and clarity, with the scatter of the everyday
-        takes themselves and what the numbers amount to in words. The resonance numbers
-        and the lightness are left out when the everyday takes are of other words
-        (`Basis.SPEECH`): an "awww" reads a sixth darker than a sentence for its vowels
-        alone. The first resonance is left out, with a note, when the take's voice is too
-        light and high for it to be read (`r1_readable`). `None` when the take is of a
-        kind that is not read (a glide, a held drill), or nothing of it could be compared.
+        first resonance, lightness, fullness, level and clarity, with the scatter of the
+        everyday takes themselves and what the numbers amount to in words. The resonance
+        numbers, the lightness and the fullness are left out when the everyday takes are
+        of other words (`Basis.SPEECH`): an "awww" reads a sixth darker than a sentence
+        for its vowels alone. The first resonance is left out, with a note, when the
+        take's voice is too light and high for it to be read (`r1_readable`). `None`
+        when the take is of a kind that is not read (a glide, a held drill), or nothing
+        of it could be compared.
     """
     if take.item == Item.SUSTAIN:
         return None
@@ -240,8 +252,11 @@ def _numbers(
             out["r1_shift_pct"] = (_percent(float(ratios[0])), ref.formants_hz[0])
     compared = [("level_shift_db", "speech_level_dbfs"), ("clarity_shift_db", "cpps_db")]
     if basis != Basis.SPEECH:
-        # NOTE: like the formants, the lead of the fundamental follows the vowels
-        compared.insert(0, ("lightness_shift_db", "lightness_db"))
+        # NOTE: like the formants, the lead of the fundamental and the body follow the vowels
+        compared[:0] = [
+            ("lightness_shift_db", "lightness_db"),
+            ("fullness_shift_db", "fullness_db"),
+        ]
     for key, metric in compared:
         values = [v.metrics[metric] for v in takes if metric in v.metrics]
         if metric in take.metrics and values:
@@ -269,7 +284,11 @@ def _notes(shifts: Sequence[Shift], r1_unreadable: bool = False) -> list[Reading
     if r1_unreadable:
         notes.append(ReadingNote.R1_UNREADABLE)
     lightness = by_key.get("lightness_shift_db")
-    if lightness is not None and lightness.value >= LIGHTER_DB:
+    fullness = by_key.get("fullness_shift_db")
+    if fullness is not None and fullness.value <= -THIN_DB:
+        # NOTE: thin says what lighter says and more: one of the two, never both
+        notes.append(ReadingNote.THIN)
+    elif lightness is not None and lightness.value >= LIGHTER_DB:
         notes.append(ReadingNote.LIGHTER)
     elif lightness is not None and lightness.value <= -LIGHTER_DB:
         notes.append(ReadingNote.HEAVIER)

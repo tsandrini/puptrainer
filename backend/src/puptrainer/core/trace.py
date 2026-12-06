@@ -93,8 +93,9 @@ def _row(key: str, values: np.ndarray, decimals: int) -> TraceRow:
 def trace(item: Item, series: Mapping[str, Series], details: Details) -> Trace:
     """A take as rows over time, a value every tenth of a second.
 
-    Pitch, lightness (the lead of the fundamental), clarity (cepstral peak prominence)
-    and level are the medians of the frames in each step. For a `sustain` take the
+    Pitch, lightness (the lead of the fundamental), fullness (the overtones against the
+    fundamental), clarity (cepstral peak prominence) and level are the medians of the
+    frames in each step. For a `sustain` take the
     resonances are counted from its first sound (`_zero`): brightness (F2 to F4) and the
     first resonance, in percent; a whispered second is one value across the second.
     Where a voice is so light that its first resonance cannot be read (the fundamental
@@ -115,12 +116,13 @@ def trace(item: Item, series: Mapping[str, Series], details: Details) -> Trace:
     pitch = _binned(series.get("pitch_hz"), steps)
     lead = _binned(series.get("h1h2_db"), steps)
     clarity = _binned(series.get("cpp_db"), steps)
+    body = _binned(series.get("fullness_db"), steps)
     formants = np.stack([_binned(series.get(key), steps) for key in FORMANTS], axis=1)
     # NOTE: where a voice starts and stops, half a step is not voice yet: the source and
     # the resonances read wildly there, so the first and last step of a voiced run go
     sung = ~np.isnan(pitch)
     edge = sung & ~(np.r_[False, sung[:-1]] & np.r_[sung[1:], False])
-    lead[edge] = clarity[edge] = np.nan
+    lead[edge] = clarity[edge] = body[edge] = np.nan
     formants[edge] = np.nan
     if item == Item.SUSTAIN:
         # NOTE: a whisper comes in puffs a quarter of a second long: step by step it is
@@ -161,6 +163,8 @@ def trace(item: Item, series: Mapping[str, Series], details: Details) -> Trace:
         zero = None
     if not np.isnan(lead).all():
         rows.append(_row("lightness_db", lead, 1))
+    if not np.isnan(body).all():
+        rows.append(_row("fullness_db", body, 1))
     if not np.isnan(clarity).all():
         rows.append(_row("clarity_db", clarity, 1))
     level = _binned(series.get("level_db"), steps)

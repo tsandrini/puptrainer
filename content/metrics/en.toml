@@ -82,6 +82,18 @@ description = "Share of the voiced time above 185 Hz."
 note = "145 and 185 Hz are the usual limits of the band in which listeners disagree about a voice. They are conventions pooled from small studies, not thresholds."
 relates = "Pitch: the same distribution cut at two conventional lines, to see how much of the time is still spent low."
 
+[pitch_above_220_pct]
+title = "Time above 220 Hz"
+description = "Share of the voiced time above 220 Hz."
+note = "220 Hz is near the upper end of adult women's average speaking pitch. A voice passes it on stressed words; a voice that spends a large share of its time above it is being held high. A convention to read by, not a threshold."
+relates = "Pitch: how much of the time the voice spends in its high peaks. Compare with the median: a median inside the band with much time up here means a wide melody, or a pushed one."
+
+[pitch_above_250_pct]
+title = "Time above 250 Hz"
+description = "Share of the voiced time above 250 Hz."
+note = "Adult speech rarely stays up here outside excitement, questions and laughter; children's voices do. More than a few percent in plain reading means the pitch is running away, often together with a thin sound."
+relates = "Pitch: the far end of the same distribution. A check on overshooting, not a goal."
+
 [subharmonic_share_pct]
 title = "Creaky share"
 description = "Share of the voiced time in which every second vocal-fold cycle differs (period doubling, creak)."
@@ -150,7 +162,13 @@ relates = "Neither target: a condition on both. A tone that stays clear while pi
 title = "Lightness"
 description = "How far the fundamental stands above the second harmonic in the vowels (H1–H2, median): the shape of the vocal folds' wave. A thick, buzzy source has strong harmonics and a low value; a thin, light one is mostly its fundamental and reads high."
 note = "Read it on the same text or the same held vowel only: a first resonance close to either harmonic shifts it. Not corrected for the resonances, so treat it as a guide. With a lower clarity beside it, part of the lightness is air."
-relates = "Neither target: this is the “weight” teachers speak of, trained together with pitch. A lighter voice is where the training usually heads; from 12 dB on, the first resonance (R1) can no longer be read."
+relates = "Neither target: this is the “weight” teachers speak of, trained together with pitch. A somewhat lighter voice is where the training usually heads, but lighter is not better without end: see fullness. From 12 dB on, the first resonance (R1) can no longer be read."
+
+[fullness_db]
+title = "Fullness"
+description = "How far the overtones of the vowels, taken together up to 8 kHz, stand above the fundamental (median). At 0 dB they carry as much of the sound as the fundamental does; at −10 dB a tenth of it."
+note = "Read it on the same text or the same held vowel only, and at a similar pitch: the vowels, the pitch and the microphone all move it. A voice that goes high and turns light can lose 5 to 10 dB of it and sounds thin, close to a pure tone."
+relates = "Neither target: the body of the sound, the counterpart of lightness. Going higher and brighter usually costs some of it; a voice that keeps it sounds like a person, one that loses most of it like a flute. More is not the aim either: compare with your everyday voice and with voices you like."
 
 [spectral_slope_db]
 title = "Spectral slope"

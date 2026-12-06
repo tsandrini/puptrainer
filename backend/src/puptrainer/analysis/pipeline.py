@@ -16,7 +16,7 @@ from parselmouth.praat import call
 from puptrainer.core.acoustics import semitones, spacing
 from puptrainer.core.schemas import Details, Item, Series, VowelSegment, WhisperSpan
 
-PIPELINE_VERSION = "0.4.2"
+PIPELINE_VERSION = "0.5.0"
 
 TIME_STEP_S = 0.01
 FRAME_S = 0.02
@@ -35,6 +35,9 @@ LOCAL_FLOOR = 0.7
 # conventions pooled from small studies, not thresholds
 BAND_LOW_HZ = 145.0
 BAND_HIGH_HZ = 185.0
+PEAK_HZ = (220.0, 250.0)
+"""The pitches above which a speaking voice's time is reported: where it starts to leave
+the range of most adult women's speech, and where it has left it."""
 # NOTE: Burg's method wants five formants below its ceiling, so the ceiling has to follow
 # the vocal tract: Praat's defaults (5000 Hz, 5500 Hz) are five times the formant spacing
 # of an average man and woman. The ceiling is picked from this grid by that rule.
@@ -64,6 +67,9 @@ SPEECH_ITEMS = (Item.PHRASE, Item.PASSAGE, Item.FREE, Item.OTHER)
 TRACE_EVERY = 2
 LEVEL_WINDOW_S = 0.03
 SOURCE_WINDOW_S = 0.05
+BODY_BAND = (0.75, 1.25)
+"""The band around the pitch that counts as the fundamental, as multiples of the pitch."""
+BODY_TOP_HZ = 8000.0
 # NOTE: outside a held sound there is no fit to go by (a whisper, a short voiced bit of a
 # drill): Praat's ceiling for a shorter tract, which is also what the live view uses
 LOOSE_CEILING_HZ = 5500.0
@@ -231,7 +237,7 @@ def pitch_metrics(pitch: PitchTrack, item: Item) -> dict[str, float]:
         `voiced_share_pct` always. With at least ten voiced frames and except for a
         glide: `pitch_median_hz` and `subharmonic_share_pct`. For speech also the 5th and
         95th percentile, the range and standard deviation in semitones, and the shares of
-        voiced time below, inside and above the 145–185 Hz band.
+        voiced time below, inside and above the 145–185 Hz band, and above 220 and 250 Hz.
     """
     voiced = pitch.voiced
     frames = len(pitch.values)
@@ -253,6 +259,8 @@ def pitch_metrics(pitch: PitchTrack, item: Item) -> dict[str, float]:
             * float(((voiced >= BAND_LOW_HZ) & (voiced <= BAND_HIGH_HZ)).mean()),
             "pitch_above_185_pct": 100.0 * float((voiced > BAND_HIGH_HZ).mean()),
         }
+        for limit in PEAK_HZ:
+            out[f"pitch_above_{limit:.0f}_pct"] = 100.0 * float((voiced > limit).mean())
     return out
 
 
@@ -573,12 +581,15 @@ class Tracks:
         lead: How far the fundamental stands above the second harmonic, in dB; NaN where
             unvoiced, and on the frames the stored traces skip.
         cpp: Cepstral peak prominence of the same frames, in dB.
+        body: How far the overtones together stand above the fundamental on the same
+            frames, in dB.
     """
 
     level: np.ndarray
     formants: np.ndarray
     lead: np.ndarray
     cpp: np.ndarray
+    body: np.ndarray
 
 
 def frame_levels(samples: np.ndarray, sample_rate: float, times: np.ndarray) -> np.ndarray:
@@ -606,14 +617,18 @@ def formant_frames(sound: parselmouth.Sound, times: np.ndarray, ceiling: float) 
 
 def source_frames(
     samples: np.ndarray, sample_rate: float, times: np.ndarray, pitch: np.ndarray
-) -> tuple[np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """What the spectrum of each voiced frame says about the source of the voice.
 
     From a 50 ms window around each time: how far the fundamental stands above the second
     harmonic (uncorrected: a first resonance close to either harmonic shifts it, so it is
-    compared on the same sound or the same words only), and the cepstral peak prominence
+    compared on the same sound or the same words only), the cepstral peak prominence
     (the height of the cepstrum's peak at the pitch period above its trend between 1 and
-    20 ms), which falls when breath or roughness blur the harmonics.
+    20 ms), which falls when breath or roughness blur the harmonics, and how far the
+    energy of all the overtones up to 8 kHz stands above that of the fundamental (the
+    band a quarter of the pitch either side of it): the body of the sound. Like the lead
+    of the fundamental it follows the vowel and the pitch, so it too is compared on the
+    same words only.
 
     Args:
         samples: The take, mono.
@@ -622,7 +637,8 @@ def source_frames(
         pitch: The pitch at each time, 0 where unvoiced.
 
     Returns:
-        The two values per frame, NaN where unvoiced or too close to an end of the take.
+        The three values per frame (lead, prominence, body), NaN where unvoiced or too
+        close to an end of the take.
     """
     size = int(SOURCE_WINDOW_S * sample_rate)
     padded = 1 << int(np.ceil(np.log2(4 * size)))
@@ -634,6 +650,7 @@ def source_frames(
     solve = np.linalg.pinv(design)
     lead = np.full(len(times), np.nan)
     cpp = np.full(len(times), np.nan)
+    body = np.full(len(times), np.nan)
     for index in np.flatnonzero(pitch > 0):
         start = int(times[index] * sample_rate) - size // 2
         if start < 0 or start + size > len(samples):
@@ -647,6 +664,13 @@ def source_frames(
         first, second = peak(pitch[index]), peak(2.0 * pitch[index])
         if first > 0 and second > 0:
             lead[index] = 20.0 * np.log10(first / second)
+        low, high, top = np.searchsorted(
+            freqs, [BODY_BAND[0] * pitch[index], BODY_BAND[1] * pitch[index], BODY_TOP_HZ]
+        )
+        power = spectrum**2
+        fundamental, overtones = power[low:high].sum(), power[high:top].sum()
+        if fundamental > 0 and overtones > 0:
+            body[index] = 10.0 * np.log10(overtones / fundamental)
         cepstrum = np.fft.irfft(2.0 * np.log(np.maximum(spectrum, 1e-12)))[: padded // 2]
         levels = 20.0 * np.log10(np.maximum(np.abs(cepstrum), 1e-12))
         period = 1.0 / pitch[index]
@@ -656,7 +680,7 @@ def source_frames(
         at = low + int(np.argmax(levels[low : max(high, low + 1)]))
         slope, offset = solve @ levels[trend]
         cpp[index] = levels[at] - (slope * quefrency[at] + offset)
-    return lead, cpp
+    return lead, cpp, body
 
 
 def measure_tracks(
@@ -701,8 +725,8 @@ def measure_tracks(
         formants[readable] = formant_frames(sound, times[readable], ceiling)
     kept = np.zeros(len(times), dtype=bool)
     kept[::TRACE_EVERY] = True
-    lead, cpp = source_frames(samples, rate, times, np.where(kept, values, 0.0))
-    return Tracks(level=level, formants=formants, lead=lead, cpp=cpp)
+    lead, cpp, body = source_frames(samples, rate, times, np.where(kept, values, 0.0))
+    return Tracks(level=level, formants=formants, lead=lead, cpp=cpp, body=body)
 
 
 def voiced_frames(pitch: np.ndarray) -> np.ndarray:
@@ -895,6 +919,9 @@ def analyse(path: Path, item: Item) -> Analysis:
     lightness = median_of(tracks.lead[counted])
     if lightness is not None:
         result.metrics["lightness_db"] = lightness
+    fullness = median_of(tracks.body[counted])
+    if fullness is not None:
+        result.metrics["fullness_db"] = fullness
     if item in SPEECH_ITEMS:
         unreadable = unreadable_share(
             tracks.formants[counted], values[counted], tracks.lead[counted]
@@ -909,4 +936,5 @@ def analyse(path: Path, item: Item) -> Analysis:
             result.series[f"f{index + 1}_hz"] = stored(times, tracks.formants[:, index], 0)
     result.series["h1h2_db"] = stored(times, tracks.lead, 1)
     result.series["cpp_db"] = stored(times, tracks.cpp, 1)
+    result.series["fullness_db"] = stored(times, tracks.body, 1)
     return result

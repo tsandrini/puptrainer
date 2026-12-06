@@ -82,6 +82,18 @@ description = "Podíl znělého času nad 185 Hz."
 note = "145 a 185 Hz jsou obvyklé hranice pásma, ve kterém se posluchači o hlasu neshodnou. Jsou to konvence složené z malých studií, ne prahy."
 relates = "Výška: totéž rozložení rozříznuté dvěma konvenčními hranicemi, aby bylo vidět, kolik času hlas ještě tráví dole."
 
+[pitch_above_220_pct]
+title = "Čas nad 220 Hz"
+description = "Podíl znělého času nad 220 Hz."
+note = "220 Hz leží u horního konce průměrné výšky řeči dospělých žen. Hlas se přes ně dostává na přízvučných slovech; hlas, který nad nimi tráví velkou část času, je držený vysoko. Konvence ke čtení, ne práh."
+relates = "Výška: kolik času hlas tráví ve svých vysokých špičkách. Srovnejte s mediánem: medián v pásmu a hodně času tady nahoře znamená širokou melodii, nebo tlačenou."
+
+[pitch_above_250_pct]
+title = "Čas nad 250 Hz"
+description = "Podíl znělého času nad 250 Hz."
+note = "Řeč dospělých tady nahoře zůstává zřídka, leda při vzrušení, otázkách a smíchu; dětské hlasy ano. Víc než pár procent při obyčejném čtení znamená, že výška utíká, často spolu s tenkým zvukem."
+relates = "Výška: vzdálený konec téhož rozložení. Kontrola přestřelení, ne cíl."
+
 [subharmonic_share_pct]
 title = "Podíl skřípavých úseků"
 description = "Podíl znělého času, ve kterém se každý druhý kmit hlasivek liší (zdvojení periody, skřípavý hlas)."
@@ -150,7 +162,13 @@ relates = "Ani jeden cíl: podmínka pro oba. Tón, který zůstává čistý, k
 title = "Lehkost"
 description = "O kolik základní tón převyšuje druhou harmonickou v samohláskách (H1–H2, medián): tvar vlny hlasivek. Hutný, bzučivý zdroj má silné harmonické a nízkou hodnotu; tenký, lehký je hlavně svůj základní tón a vychází vysoko."
 note = "Čtěte ji jen na stejném textu nebo na stejné držené samohlásce: první rezonance blízko jedné z obou harmonických ji posouvá. Není opravená o rezonance, berte ji tedy jako vodítko. Když vedle ní klesne čistota, je část lehkosti vzduch."
-relates = "Ani jeden cíl: tohle je „váha“, o které mluví učitelé, a trénuje se spolu s výškou. K lehčímu hlasu trénink obvykle míří; od 12 dB už první rezonanci (R1) nelze přečíst."
+relates = "Ani jeden cíl: tohle je „váha“, o které mluví učitelé, a trénuje se spolu s výškou. K o něco lehčímu hlasu trénink obvykle míří, ale lehčí neznamená bez konce lepší: viz plnost. Od 12 dB už první rezonanci (R1) nelze přečíst."
+
+[fullness_db]
+title = "Plnost"
+description = "O kolik vyšší harmonické samohlásek, dohromady až do 8 kHz, převyšují základní tón (medián). Při 0 dB nesou stejně zvuku jako základní tón, při −10 dB desetinu."
+note = "Čtěte ji jen na stejném textu nebo na stejné držené samohlásce a při podobné výšce: hýbou s ní samohlásky, výška i mikrofon. Hlas, který jde vysoko a zlehkne, jí může ztratit 5 až 10 dB a zní tence, skoro jako čistý tón."
+relates = "Ani jeden cíl: tělo zvuku, protějšek lehkosti. Cesta výš a světleji z něj obvykle něco stojí; hlas, který si ho udrží, zní jako člověk, hlas, který ho většinu ztratí, jako flétna. Cílem ale není ani co nejvíc: srovnávejte se svým běžným hlasem a s hlasy, které se vám líbí."
 
 [spectral_slope_db]
 title = "Sklon spektra"

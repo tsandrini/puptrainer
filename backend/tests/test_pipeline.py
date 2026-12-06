@@ -297,7 +297,7 @@ def test_held_sounds_are_fitted_one_by_one(tmp_path: Path) -> None:
 
 
 AH = (750.0, 1200.0, 2500.0, 3500.0, 4500.0)
-TRACES = {"level_db", "f1_hz", "f2_hz", "f3_hz", "f4_hz", "h1h2_db", "cpp_db"}
+TRACES = {"level_db", "f1_hz", "f2_hz", "f3_hz", "f4_hz", "h1h2_db", "cpp_db", "fullness_db"}
 
 
 def measured(values: list[float | None]) -> np.ndarray:
@@ -322,6 +322,7 @@ def test_a_take_is_stored_frame_by_frame(tmp_path: Path) -> None:
         assert np.median(measured(track)) == pytest.approx(expected, rel=0.05)
     assert len(measured(series["h1h2_db"].values)) == pytest.approx(100, abs=5)
     assert len(measured(series["cpp_db"].values)) == pytest.approx(100, abs=5)
+    assert len(measured(series["fullness_db"].values)) == pytest.approx(100, abs=5)
 
 
 def test_a_silent_take_keeps_its_level_only(tmp_path: Path) -> None:
@@ -339,6 +340,26 @@ def test_lightness_is_how_far_the_fundamental_leads(tmp_path: Path) -> None:
     plain = measure(tmp_path, vowel(AH, f0=220.0), Item.FREE)
     light = measure(tmp_path, vowel(AH, f0=220.0, lead_db=12.0), Item.FREE)
     assert light["lightness_db"] == pytest.approx(plain["lightness_db"] + 12.0, abs=1.0)
+
+
+def test_fullness_is_what_the_overtones_carry_against_the_fundamental(tmp_path: Path) -> None:
+    plain = measure(tmp_path, vowel(AH, f0=220.0), Item.FREE)
+    light = measure(tmp_path, vowel(AH, f0=220.0, lead_db=12.0), Item.FREE)
+    # an open vowel whose first resonance lies far above the pitch: the overtones carry more
+    assert plain["fullness_db"] > 0
+    # the same overtones under a fundamental 12 dB stronger
+    assert light["fullness_db"] == pytest.approx(plain["fullness_db"] - 12.0, abs=1.0)
+    series = analyse(write(tmp_path, vowel(AH, f0=220.0)), Item.FREE).series["fullness_db"]
+    # the take's number is the median of its louder frames, the series holds them all
+    assert np.median(measured(series.values)) == pytest.approx(plain["fullness_db"], abs=2.0)
+
+
+def test_time_in_the_high_peaks_is_counted_for_speech(tmp_path: Path) -> None:
+    low = measure(tmp_path, vowel(AH, f0=150.0), Item.FREE)
+    assert (low["pitch_above_220_pct"], low["pitch_above_250_pct"]) == (0, 0)
+    high = measure(tmp_path, vowel(AH, f0=235.0, wobble=0.0), Item.FREE)
+    assert (high["pitch_above_220_pct"], high["pitch_above_250_pct"]) == (100, 0)
+    assert "pitch_above_220_pct" not in measure(tmp_path, vowel(AH, f0=235.0), Item.SUSTAIN)
 
 
 def test_a_light_voice_reads_its_pitch_as_the_first_resonance(tmp_path: Path) -> None:

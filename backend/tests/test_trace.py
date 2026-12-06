@@ -36,19 +36,21 @@ def test_speech_is_traced_on_pitch_source_and_level() -> None:
         "level_db": series(spread([(-70.0, 0.5), (-20.0, 1.0), (-70.0, 0.5)])),
         "h1h2_db": series(spread([(None, 0.5), (6.0, 1.0), (None, 0.5)])),
         "cpp_db": series(spread([(None, 0.5), (22.0, 1.0), (None, 0.5)])),
+        "fullness_db": series(spread([(None, 0.5), (-3.0, 1.0), (None, 0.5)])),
         "f1_hz": series(spread([(None, 0.5), (400.0, 1.0), (None, 0.5)])),
     }
     found = trace(Item.PASSAGE, stored, Details())
     assert (found.start_s, found.step_s) == (pytest.approx(0.05), pytest.approx(0.1))
     got = rows(found)
     # formants follow the words: speech gets no resonance rows
-    assert list(got) == ["pitch_hz", "lightness_db", "clarity_db", "level_db"]
+    assert list(got) == ["pitch_hz", "lightness_db", "fullness_db", "clarity_db", "level_db"]
     assert all(len(values) == 20 for values in got.values())
     assert got["pitch_hz"][2] is None and got["pitch_hz"][10] == 170.0
     # where the voice starts and stops, the source is not read: half a step is not voice
     assert got["pitch_hz"][5] == 170.0 and got["lightness_db"][5] is None
     assert got["pitch_hz"][14] == 170.0 and got["clarity_db"][14] is None
     assert got["lightness_db"][10] == 6.0 and got["clarity_db"][10] == 22.0
+    assert got["fullness_db"][5] is None and got["fullness_db"][10] == -3.0
     assert got["level_db"][2] == -70.0 and got["level_db"][10] == -20.0
     assert (found.zero, found.spans) == (None, [])
     assert found.r1_unreadable == [False] * 20

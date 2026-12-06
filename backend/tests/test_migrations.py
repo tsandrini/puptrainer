@@ -99,5 +99,6 @@ def test_0004_gives_every_take_to_the_first_person(tmp_path: Path) -> None:
         owners = connection.execute(text("SELECT DISTINCT person_id FROM take")).scalars().all()
         assert owners == [1]
         assert connection.execute(text("SELECT count(*) FROM analysis_job")).scalar() == 1
-    assert len(list((tmp_path / "backups").glob("*-before-0004.sqlite3"))) == 1
+    # the snapshot is named after the schema the database is brought to
+    assert len(list((tmp_path / "backups").glob("*-before-0005.sqlite3"))) == 1
     engine.dispose()

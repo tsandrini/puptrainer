@@ -160,6 +160,23 @@ class Take(Base):
     )
 
 
+class Duel(Base):
+    """Two takes heard one after the other, and which one the judge liked better.
+
+    The id made by the browser keeps a retried request from storing a duel twice.
+    """
+
+    __tablename__ = "duel"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=now)
+    take_a_id: Mapped[str] = mapped_column(ForeignKey("take.id", ondelete="CASCADE"), index=True)
+    take_b_id: Mapped[str] = mapped_column(ForeignKey("take.id", ondelete="CASCADE"), index=True)
+    outcome: Mapped[str] = mapped_column(String(4))
+    judge_id: Mapped[int] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), index=True)
+    client_id: Mapped[str | None] = mapped_column(String(64), unique=True)
+
+
 class AnalysisJob(Base):
     """One run of the analysis pipeline over a take."""
 

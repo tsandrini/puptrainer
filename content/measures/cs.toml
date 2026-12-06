@@ -76,7 +76,14 @@ beyond = "dětské hlasy"
 
 [lightness_shift_db]
 title = "Lehkost"
-description = "O kolik víc základní tón převyšuje druhou harmonickou než ve vašem běžném hlasu na stejných slovech (H1–H2). Výš znamená lehčí, tenčí zdroj: „váha“, o které mluví učitelé, jde dolů. Když vedle ní klesne čistota, je část lehkosti vzduch."
+description = "O kolik víc základní tón převyšuje druhou harmonickou než ve vašem běžném hlasu na stejných slovech (H1–H2). Výš znamená lehčí, tenčí zdroj: „váha“, o které mluví učitelé, jde dolů. Lehčí neznamená bez konce lepší: viz plnost. Když vedle ní klesne čistota, je část lehkosti vzduch."
+
+[fullness_shift_db]
+title = "Plnost"
+description = "O kolik víc nesou vyšší harmonické proti základnímu tónu než ve vašem běžném hlasu na stejných slovech. Záporné číslo je tenčí zvuk: něco z ní vyšší, lehčí hlas odevzdá vždycky; zhruba od 6 dB dolů je hlas hlavně svůj základní tón a zní tence a dětsky."
+
+[fullness_shift_db.zones]
+thin = "tenký: hlavně základní tón"
 
 [level_shift_db]
 title = "Hlasitost"

@@ -67,6 +67,69 @@ export type DeviceOut = {
 	created_at: string;
 };
 
+/** A judged duel, to store. */
+export type DuelIn = {
+	take_a_id: string;
+	take_b_id: string;
+	outcome: DuelOutcome;
+	judge_id?: number | null;
+	client_id?: string | null;
+};
+
+/** Takes that can meet each other in a duel: one voice, one text, one microphone setup. */
+export type DuelKind = {
+	kind: string;
+	item: Item;
+	language: string | null;
+	content_ref: string | null;
+	device_id: number;
+	takes: number;
+};
+
+/** A stored duel. */
+export type DuelOut = {
+	id: number;
+	created_at: string;
+	take_a_id: string;
+	take_b_id: string;
+	outcome: DuelOutcome;
+	judge_id: number;
+};
+
+/** What a judge said of two takes: the first, the second, or no preference. */
+export type DuelOutcome = 'a' | 'b' | 'tie';
+
+/** The next pair for a judge to hear. */
+export type DuelPair = {
+	a: DuelSide;
+	b: DuelSide;
+	kind: string;
+	repeat: boolean;
+	pool: number;
+};
+
+/** A duel just judged, with what it did to the two takes' scores for its judge. */
+export type DuelScored = {
+	id: number;
+	created_at: string;
+	take_a_id: string;
+	take_b_id: string;
+	outcome: DuelOutcome;
+	judge_id: number;
+	a_before: number;
+	a_after: number;
+	b_before: number;
+	b_after: number;
+};
+
+/** One take of a pair to hear, and how to play it. */
+export type DuelSide = {
+	take_id: string;
+	start_s: number;
+	duration_s: number;
+	gain_db: number;
+};
+
 /** Every error response. */
 export type ErrorOut = {
 	error: string;
@@ -275,6 +338,31 @@ export type ProtocolItem = {
 	seconds: number;
 };
 
+/** Where a take stands after its duels. */
+export type Rating = {
+	take_id: string;
+	kind: string;
+	score: number;
+	spread: number;
+	games: number;
+	wins: number;
+	losses: number;
+	ties: number;
+	provisional: boolean;
+	rank: number;
+};
+
+/** The scores of every take that was in a duel. Computed, never stored. */
+export type Ratings = {
+	judge_id: number | null;
+	duels: number;
+	ratings: Rating[];
+	repeats: number;
+	agreed: number;
+	decided: number;
+	newer_won: number;
+};
+
 /** A take read against the learner's own everyday voice. Computed, never stored. */
 export type Reading = {
 	basis: Basis;
@@ -284,7 +372,7 @@ export type Reading = {
 };
 
 /** What a reading says in words: where the resonance sits, and what it cost. */
-export type ReadingNote = 'everyday' | 'darker' | 'brighter' | 'typical' | 'beyond' | 'r1-unreadable' | 'lighter' | 'heavier' | 'quieter' | 'less-clear';
+export type ReadingNote = 'everyday' | 'darker' | 'brighter' | 'typical' | 'beyond' | 'r1-unreadable' | 'lighter' | 'heavier' | 'thin' | 'quieter' | 'less-clear';
 
 /** The learner's everyday voice for one kind of take on one microphone setup. */
 export type Reference = {

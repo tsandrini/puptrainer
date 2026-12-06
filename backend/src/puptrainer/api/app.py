@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import math
+import random
 import time
 from collections.abc import AsyncIterator, Iterator, Sequence
 from contextlib import asynccontextmanager
@@ -38,6 +39,7 @@ from puptrainer.api.db import (
     AnalysisJob,
     AnalysisSeries,
     Device,
+    Duel,
     MetricValue,
     Person,
     PracticeSession,
@@ -50,6 +52,18 @@ from puptrainer.api.db import (
 )
 from puptrainer.api.storage import AudioStore, InvalidAudioError
 from puptrainer.core.content import load_content, load_measures, load_metrics, parse_ref
+from puptrainer.core.duels import (
+    DUEL_ITEMS,
+    PROVISIONAL_GAMES,
+    Entrant,
+    Game,
+    agreement,
+    choose,
+    excerpts,
+    fit,
+    gains,
+    kind_of,
+)
 from puptrainer.core.evaluation import TakeFacts, evaluate, needs_pitch
 from puptrainer.core.metrics import KEYS
 from puptrainer.core.reading import Voice, comparable, read, reference
@@ -61,6 +75,13 @@ from puptrainer.core.schemas import (
     Details,
     DeviceIn,
     DeviceOut,
+    DuelIn,
+    DuelKind,
+    DuelOut,
+    DuelOutcome,
+    DuelPair,
+    DuelScored,
+    DuelSide,
     ErrorOut,
     Exercise,
     Feel,
@@ -78,6 +99,8 @@ from puptrainer.core.schemas import (
     PersonOut,
     PracticeIn,
     PracticeOut,
+    Rating,
+    Ratings,
     Reading,
     Reference,
     Requeued,
@@ -285,6 +308,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.worker_seen = None
     app.state.pipeline_version = None
+    # NOTE: which pair a duel offers is drawn at random; a test puts a seeded one here
+    app.state.rng = random.Random()
 
     # --- access: open without a token (localhost only), else a bearer token (the worker)
     # or the cookie a sign-in sets (the web app, whose <audio> cannot send a header)
@@ -865,6 +890,266 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             queued += 1
         db.commit()
         return Requeued(queued=queued)
+
+    # --- duels ---
+
+    def take_kind(take: Take) -> str | None:
+        return kind_of(
+            Item(take.item), take.language, take.content_ref, take.device_id, take.person_id
+        )
+
+    def judge_of(db: Session, judge_id: int | None) -> int:
+        if judge_id is None:
+            return learner(db).id
+        if db.get(Person, judge_id) is None:
+            raise HTTPException(422, "no such person")
+        return judge_id
+
+    def game_of(duel: Duel) -> Game:
+        return Game(
+            a=duel.take_a_id,
+            b=duel.take_b_id,
+            outcome=DuelOutcome(duel.outcome),
+            at=duel.created_at,
+        )
+
+    def duels_of(db: Session, judge_id: int | None) -> list[Duel]:
+        query = select(Duel).order_by(Duel.id)
+        if judge_id is not None:
+            query = query.where(Duel.judge_id == judge_id)
+        return list(db.scalars(query))
+
+    def scored(db: Session, duel: Duel) -> DuelScored:
+        """A duel with its two takes' scores, for its judge, without it and with it."""
+        mine = duels_of(db, duel.judge_id)
+        pair = (duel.take_a_id, duel.take_b_id)
+        before = fit(pair, [game_of(d) for d in mine if d.id != duel.id])
+        after = fit(pair, [game_of(d) for d in mine])
+        return DuelScored(
+            **DuelOut.model_validate(duel, from_attributes=True).model_dump(),
+            a_before=before[pair[0]].score,
+            a_after=after[pair[0]].score,
+            b_before=before[pair[1]].score,
+            b_after=after[pair[1]].score,
+        )
+
+    def pool_of(
+        db: Session,
+        person_id: int | None,
+        everyday: bool,
+        since: datetime | None,
+        until: datetime | None,
+    ) -> dict[str, tuple[Take, AnalysisJob, str]]:
+        """The takes that may be put into a duel, each with its analysis and its kind.
+
+        One person's analysed speech of a known text or free speech (the default
+        person's unless `person_id` says otherwise): attempts, and with `everyday` the
+        everyday voice too, recorded between `since` and `until`.
+        """
+        voice = learner(db).id if person_id is None else person_id
+        intents = [Intent.ATTEMPT, Intent.HABITUAL] if everyday else [Intent.ATTEMPT]
+        query = (
+            select(Take)
+            .where(Take.person_id == voice, Take.intent.in_(intents), Take.item.in_(DUEL_ITEMS))
+            .options(*TAKE_LOAD)
+        )
+        if since is not None:
+            query = query.where(Take.recorded_at >= since)
+        if until is not None:
+            query = query.where(Take.recorded_at <= until)
+        pool: dict[str, tuple[Take, AnalysisJob, str]] = {}
+        for take in db.scalars(query):
+            key, done = take_kind(take), finished(take)
+            if key is None or done is None:
+                continue
+            if any(s.key == "level_db" for s in done.series):
+                pool[take.id] = (take, done, key)
+        return pool
+
+    @router.get("/duels/pool", operation_id="duelPool")
+    def duel_pool(
+        db: Db,
+        person_id: int | None = None,
+        everyday: bool = False,
+        since: datetime | None = None,
+        until: datetime | None = None,
+    ) -> list[DuelKind]:
+        """The kinds of take the pool holds, the largest first: within each, takes can meet."""
+        kinds: dict[str, DuelKind] = {}
+        for take, _, key in pool_of(db, person_id, everyday, since, until).values():
+            if key not in kinds:
+                kinds[key] = DuelKind(
+                    kind=key,
+                    item=Item(take.item),
+                    language=take.language,
+                    content_ref=take.content_ref,
+                    device_id=take.device_id,
+                    takes=0,
+                )
+            kinds[key].takes += 1
+        return sorted(kinds.values(), key=lambda found: (-found.takes, found.kind))
+
+    @router.get("/duels/next", operation_id="nextDuel")
+    def next_duel(
+        db: Db,
+        judge_id: int | None = None,
+        person_id: int | None = None,
+        kind: str | None = None,
+        everyday: bool = False,
+        since: datetime | None = None,
+        until: datetime | None = None,
+    ) -> DuelPair | None:
+        """The next pair for a judge to hear; `null` when no two takes can meet.
+
+        The pool is `pool_of`'s, narrowed to one `kind` when given. Two takes meet only
+        within one kind. See `choose` for which pair it is.
+        """
+        judge = judge_of(db, judge_id)
+        pool = pool_of(db, person_id, everyday, since, until)
+        entrants = [
+            Entrant(id=take.id, kind=key)
+            for take, _, key in pool.values()
+            if kind is None or key == kind
+        ]
+        games = [game_of(duel) for duel in duels_of(db, judge)]
+        standings = fit((entrant.id for entrant in entrants), games)
+        picked = choose(entrants, games, standings, now(), app.state.rng)
+        if picked is None:
+            return None
+        jobs = [pool[picked[0]][1], pool[picked[1]][1]]
+        levels = []
+        for job in jobs:
+            stored = next(s for s in job.series if s.key == "level_db")
+            levels.append(
+                Series(start_s=stored.start_s, step_s=stored.step_s, values=decode_series(stored))
+            )
+        spans = excerpts(levels[0], levels[1], app.state.rng)
+        metrics = [{m.key: m.value for m in job.metrics} for job in jobs]
+        loud = gains(
+            (metrics[0].get("speech_level_dbfs"), metrics[1].get("speech_level_dbfs")),
+            (metrics[0].get("peak_dbfs"), metrics[1].get("peak_dbfs")),
+        )
+        first, second = (
+            DuelSide(take_id=take_id, start_s=span[0], duration_s=span[1], gain_db=gain)
+            for take_id, span, gain in zip(picked[:2], spans, loud, strict=True)
+        )
+        return DuelPair(
+            a=first,
+            b=second,
+            kind=pool[picked[0]][2],
+            repeat=picked[2],
+            pool=len(entrants),
+        )
+
+    @router.post(
+        "/duels",
+        status_code=201,
+        operation_id="createDuel",
+        responses={200: {"model": DuelScored, "description": "Already stored under this id"}},
+    )
+    def create_duel(body: DuelIn, db: Db, response: Response) -> DuelScored:
+        """Store what a judge said of two takes; returns it with the scores it moved."""
+        if body.client_id is not None:
+            stored = db.scalar(select(Duel).where(Duel.client_id == body.client_id))
+            if stored is not None:
+                response.status_code = 200
+                return scored(db, stored)
+        judge = judge_of(db, body.judge_id)
+        first, second = db.get(Take, body.take_a_id), db.get(Take, body.take_b_id)
+        if first is None or second is None:
+            raise HTTPException(422, "no such take")
+        if first.id == second.id:
+            raise HTTPException(422, "a take cannot meet itself")
+        if take_kind(first) is None or take_kind(first) != take_kind(second):
+            raise HTTPException(
+                422, "these two cannot meet: not the same voice, words and microphone setup"
+            )
+        duel = Duel(
+            take_a_id=first.id,
+            take_b_id=second.id,
+            outcome=body.outcome,
+            judge_id=judge,
+            client_id=body.client_id,
+        )
+        db.add(duel)
+        db.commit()
+        return scored(db, duel)
+
+    @router.get("/duels", operation_id="listDuels")
+    def list_duels(
+        db: Db, judge_id: int | None = None, limit: Annotated[int, Query(ge=1, le=1000)] = 200
+    ) -> list[DuelOut]:
+        """The duels judged so far, the newest first; one judge's with `judge_id`."""
+        query = select(Duel).order_by(Duel.id.desc()).limit(limit)
+        if judge_id is not None:
+            query = query.where(Duel.judge_id == judge_id)
+        return [DuelOut.model_validate(d, from_attributes=True) for d in db.scalars(query)]
+
+    @router.delete("/duels/{duel_id}", status_code=204, operation_id="deleteDuel")
+    def delete_duel(duel_id: int, db: Db) -> Response:
+        """Take a duel back: the scores are fitted without it from then on."""
+        duel = db.get(Duel, duel_id)
+        if duel is None:
+            raise HTTPException(404, "no such duel")
+        db.delete(duel)
+        db.commit()
+        return Response(status_code=204)
+
+    @router.get("/ratings", operation_id="ratings")
+    def get_ratings(db: Db, judge_id: int | None = None) -> Ratings:
+        """The score of every take that was in a duel, best first.
+
+        Fitted from one judge's duels with `judge_id`, from everyone's together without.
+        Takes are ranked within their kind: takes of different kinds never meet, so
+        their scores share a scale only loosely.
+        """
+        if judge_id is not None:
+            get_person(db, judge_id)
+        duels = duels_of(db, judge_id)
+        games = [game_of(duel) for duel in duels]
+        standings = fit((), games)
+        takes = {
+            take.id: take for take in db.scalars(select(Take).where(Take.id.in_(list(standings))))
+        }
+        ordered = sorted(standings.items(), key=lambda entry: (-entry[1].score, entry[0]))
+        placed: dict[str, int] = {}
+        ratings = []
+        for take_id, standing in ordered:
+            key = take_kind(takes[take_id]) or ""
+            placed[key] = placed.get(key, 0) + 1
+            ratings.append(
+                Rating(
+                    take_id=take_id,
+                    kind=key,
+                    score=standing.score,
+                    spread=standing.spread,
+                    games=standing.games,
+                    wins=standing.wins,
+                    losses=standing.losses,
+                    ties=standing.ties,
+                    provisional=standing.games < PROVISIONAL_GAMES,
+                    rank=placed[key],
+                )
+            )
+        repeats = agreed = decided = newer_won = 0
+        for judge in {duel.judge_id for duel in duels}:
+            again, same = agreement([game_of(d) for d in duels if d.judge_id == judge])
+            repeats, agreed = repeats + again, agreed + same
+        for game in games:
+            first, second = takes[game.a].recorded_at, takes[game.b].recorded_at
+            if game.outcome == DuelOutcome.TIE or first == second:
+                continue
+            decided += 1
+            newer_won += (game.outcome == DuelOutcome.A) == (first > second)
+        return Ratings(
+            judge_id=judge_id,
+            duels=len(duels),
+            ratings=ratings,
+            repeats=repeats,
+            agreed=agreed,
+            decided=decided,
+            newer_won=newer_won,
+        )
 
     # --- the worker's queue ---
 

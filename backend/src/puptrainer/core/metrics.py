@@ -32,6 +32,8 @@ REGISTRY: tuple[MetricDef, ...] = (
     _m("pitch_below_145_pct", "%", 0, MetricGroup.PITCH, SPEECH),
     _m("pitch_145_185_pct", "%", 0, MetricGroup.PITCH, SPEECH),
     _m("pitch_above_185_pct", "%", 0, MetricGroup.PITCH, SPEECH),
+    _m("pitch_above_220_pct", "%", 0, MetricGroup.PITCH, SPEECH),
+    _m("pitch_above_250_pct", "%", 0, MetricGroup.PITCH, SPEECH),
     _m("subharmonic_share_pct", "%", 0, MetricGroup.PITCH, VOICED),
     # --- resonance
     _m("f1_median_hz", "Hz", 0, MetricGroup.RESONANCE, SPEECH),
@@ -46,6 +48,7 @@ REGISTRY: tuple[MetricDef, ...] = (
     _m("hnr_db", "dB", 1, MetricGroup.QUALITY, VOICED),
     _m("spectral_slope_db", "dB", 1, MetricGroup.QUALITY, VOICED),
     _m("lightness_db", "dB", 1, MetricGroup.QUALITY, VOICED),
+    _m("fullness_db", "dB", 1, MetricGroup.QUALITY, VOICED),
     # --- range
     _m("glide_low_hz", "Hz", 0, MetricGroup.RANGE, [Item.GLIDE]),
     _m("glide_high_hz", "Hz", 0, MetricGroup.RANGE, [Item.GLIDE]),

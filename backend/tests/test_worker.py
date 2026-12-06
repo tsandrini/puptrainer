@@ -33,7 +33,7 @@ def test_worker_analyses_a_take(client: TestClient, device_id: int) -> None:
     assert health["pipeline_version"] == PIPELINE_VERSION
 
     # the contour is stored and served; a take of speech has no vowels or held sounds
-    assert {"pitch_hz", "level_db", "h1h2_db", "cpp_db"} <= set(done["series"])
+    assert {"pitch_hz", "level_db", "h1h2_db", "cpp_db", "fullness_db"} <= set(done["series"])
     assert done["details"] == {"vowels": [], "segments": [], "whisper": []}
     contour = client.get(f"/api/v1/takes/{take['id']}/series/pitch_hz").json()
     assert contour["step_s"] == pytest.approx(0.01)
@@ -47,7 +47,7 @@ def test_worker_analyses_a_take(client: TestClient, device_id: int) -> None:
     trace = client.get(f"/api/v1/takes/{take['id']}/trace").json()
     assert trace["step_s"] == pytest.approx(0.1)
     rows = {row["key"]: row["values"] for row in trace["rows"]}
-    assert {"pitch_hz", "lightness_db", "clarity_db", "level_db"} <= set(rows)
+    assert {"pitch_hz", "lightness_db", "fullness_db", "clarity_db", "level_db"} <= set(rows)
     assert len(rows["pitch_hz"]) == 20
     assert rows["pitch_hz"][10] == pytest.approx(170.0, abs=1.0)
     assert (trace["zero"], trace["spans"]) == (None, [])

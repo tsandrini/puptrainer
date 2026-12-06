@@ -35,10 +35,12 @@ def voice(
     clarity: float = 12.0,
     lightness: float | None = None,
     unreadable: float | None = None,
+    fullness: float | None = None,
 ) -> Voice:
     """A take of speech whose upper formants are scaled by `bright` and F1 by `first`.
 
-    `lightness` and `unreadable` are the two metrics an analysis since pipeline 0.4 adds.
+    `lightness` and `unreadable` are the two metrics an analysis since pipeline 0.4 adds,
+    `fullness` the one since 0.5.
     """
     f1, *upper = FORMANTS
     metrics = {
@@ -52,6 +54,8 @@ def voice(
         metrics["lightness_db"] = lightness
     if unreadable is not None:
         metrics["r1_unreadable_pct"] = unreadable
+    if fullness is not None:
+        metrics["fullness_db"] = fullness
     return Voice(name, item, language, ref, START + timedelta(days=day), metrics)
 
 
@@ -172,6 +176,28 @@ def test_a_light_voice_gets_no_first_resonance() -> None:
     assert {s.key: s.value for s in firm.shifts}["r1_shift_pct"] == pytest.approx(10.0)
     heavy = read(voice("try", 4, lightness=2.5, unreadable=5.0), everyday)
     assert heavy is not None and heavy.notes == ["everyday", "heavier"]
+
+
+def test_a_voice_that_lost_its_overtones_is_called_thin() -> None:
+    everyday = [voice(f"e{day}", day, lightness=5.0 + day, fullness=-1.0 - day) for day in range(3)]
+    kept = read(voice("try", 4, bright=1.07, lightness=9.5, fullness=-6.0), everyday)
+    assert kept is not None
+    shifts = {s.key: s for s in kept.shifts}
+    assert shifts["fullness_shift_db"].value == pytest.approx(-4.0)
+    assert shifts["fullness_shift_db"].everyday == pytest.approx(-2.0)
+    assert shifts["fullness_shift_db"].wobble == pytest.approx(1.0)
+    assert list(shifts).index("fullness_shift_db") == list(shifts).index("lightness_shift_db") + 1
+    # lighter, and still a voice with a body
+    assert kept.notes == ["brighter", "lighter"]
+    # thin says what lighter says and more: never both
+    thin = read(voice("try", 4, bright=1.07, lightness=13.0, fullness=-8.5), everyday)
+    assert thin is not None and thin.notes == ["brighter", "r1-unreadable", "thin"]
+    # other words: the body follows the vowels, so it is not read
+    phrase = read(voice("try", 4, item=Item.PHRASE, ref=None, fullness=-9.0), everyday)
+    assert phrase is not None and "fullness_shift_db" not in [s.key for s in phrase.shifts]
+    # a take analysed before the measure existed reads as before
+    older = read(voice("try", 4, bright=1.07, lightness=13.0), everyday)
+    assert older is not None and older.notes == ["brighter", "r1-unreadable", "lighter"]
 
 
 def test_a_light_held_vowel_gets_no_first_resonance() -> None:
