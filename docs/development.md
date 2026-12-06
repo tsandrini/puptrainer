@@ -176,6 +176,17 @@ an eighth needs a new validated colour, not a guess.
   (`lib/audio/focus.ts`). The Duel page shows nothing of a take before the
   answer, and its keys (A, B, the arrows, Enter, U) stay clear of the
   dock's.
+- **A duel is dressed up, and stays blind.** Its pieces are in
+  `components/duel/`: `VoiceRing` draws the spectrum of the moment around
+  a play button (from the player's `AnalyserNode`, so it shows only what
+  is being heard), `ExcerptPicture` the spectrogram of what was played
+  (on a turned card only), `PawBurst` the paws of the preferred take,
+  `Ladder` the scores with rows that slide to their new place
+  (`animate:flip`), `DailyPaws` the day's ten. Anything that would let
+  the eye judge before the ear (a spectrogram, a date, a number) belongs
+  on the turned card. Every move respects `prefers-reduced-motion`, and
+  nothing may scale or filter a card with text on it: both blur the text.
+  The two cards' colours are `--duel-a` and `--duel-b`, set on the page.
 - **Explanation sits behind `Help`** (`components/app/Help.svelte`): a
   "?" that opens on a click, beside a heading, a chart or a number. A
   page shows data and controls; what a thing means and how far to trust

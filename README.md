@@ -67,10 +67,13 @@ The pictures show demo data: synthetic voices, no recording of anybody.
 - **Lets your ear decide, two takes at a time**: a duel plays two of your
   takes of the same words, equally loud and with nothing shown about
   either, and asks which sounds better (or whether you hear no
-  difference). Then the cards turn over. The answers add up to a score
-  per take, a list of your best voices, and a tab on Progress that shows
-  whether your newer takes win and which measures your ear follows. A
-  friend can judge too; their answers are kept apart from yours.
+  difference). While a take plays, a ring around its button dances to
+  the sound; the real picture of each take comes when the cards turn
+  over, so the ear decides and not the eye. The answers add up to a
+  score per take, a ladder of your best voices on which takes climb and
+  fall, and a tab on Progress that shows whether your newer takes win
+  and which measures your ear follows. A friend can judge too; their
+  answers are kept apart from yours.
 - **Shows resonance while you speak**: a live meter on the same strip,
   counted from your everyday takes or, for a held sound or a whisper, from
   the first sound of the take (or from wherever you set the zero). Beside
@@ -229,9 +232,11 @@ listening does not. `services.puptrainer.api.enable` and
 6. **Duel** plays two of your attempts at the same text, one after the
    other and equally loud: `A` and `B` play them, `←` and `→` say which
    sounds better, `↓` that you hear no difference, `Enter` brings the
-   next pair. Nothing is shown about either take until you have answered.
-   The answers become a score per take; the Taste tab on Progress shows
-   whether your newer takes win and which measures your ear follows.
+   next pair. Nothing is shown about either take until you have answered;
+   then the cards turn over, the preferred take climbs the ladder beside
+   them, and a row of paws fills with the day's duels. The Taste tab on
+   Progress shows whether your newer takes win and which measures your
+   ear follows.
 
    ![A duel, answered](docs/assets/images/showcase_duel.png)
 
