@@ -176,17 +176,24 @@ an eighth needs a new validated colour, not a guess.
   (`lib/audio/focus.ts`). The Duel page shows nothing of a take before the
   answer, and its keys (A, B, the arrows, Enter, U) stay clear of the
   dock's.
-- **A duel is dressed up, and stays blind.** Its pieces are in
-  `components/duel/`: `VoiceRing` draws the spectrum of the moment around
-  a play button (from the player's `AnalyserNode`, so it shows only what
-  is being heard), `ExcerptPicture` the spectrogram of what was played
-  (on a turned card only), `PawBurst` the paws of the preferred take,
-  `Ladder` the scores with rows that slide to their new place
-  (`animate:flip`), `DailyPaws` the day's ten. Anything that would let
-  the eye judge before the ear (a spectrogram, a date, a number) belongs
-  on the turned card. Every move respects `prefers-reduced-motion`, and
-  nothing may scale or filter a card with text on it: both blur the text.
-  The two cards' colours are `--duel-a` and `--duel-b`, set on the page.
+- **A duel is two playing cards, and stays blind.** Its pieces are in
+  `components/duel/`. `DuelCard` is one card with a back and a front: the
+  seat leans and lifts it, the card inside lunges and turns (a keyframe
+  flip whose sides are swapped while it is edge-on, so it ends with no
+  transform and sharp text). The back has `ExcerptOrnament`, a pattern of
+  dots made from the take's spectrogram with every pitch band evened out
+  and mirrored four ways (it keeps the rhythm of the words and loses how
+  the sound is spread over pitch), and `VoiceRing`, the spectrum of the
+  moment around the play button (from the player's `AnalyserNode`, so it
+  shows only what is being heard). The front has `ExcerptPicture`, the
+  real spectrogram of what was played, and the take's numbers.
+  `PawBurst` is the paws of the preferred take, `Ladder` the scores with
+  rows that slide to their new place (`animate:flip`), `DailyPaws` the
+  day's ten. Anything that would let the eye judge before the ear (a real
+  spectrogram, a date, a number) belongs on the front. Every move
+  respects `prefers-reduced-motion`, and nothing may lean, scale or
+  filter a card whose front shows: each blurs its text. The two cards'
+  colours are `--duel-a` and `--duel-b`, set on the page.
 - **Explanation sits behind `Help`** (`components/app/Help.svelte`): a
   "?" that opens on a click, beside a heading, a chart or a number. A
   page shows data and controls; what a thing means and how far to trust

@@ -67,9 +67,11 @@ The pictures show demo data: synthetic voices, no recording of anybody.
 - **Lets your ear decide, two takes at a time**: a duel plays two of your
   takes of the same words, equally loud and with nothing shown about
   either, and asks which sounds better (or whether you hear no
-  difference). While a take plays, a ring around its button dances to
-  the sound; the real picture of each take comes when the cards turn
-  over, so the ear decides and not the eye. The answers add up to a
+  difference). The two lie face down as playing cards: a question mark,
+  a pattern made from the take's sound, and a ring that dances to what
+  is playing. On the answer they turn over, and each front says which
+  take it was, with a picture of what was played and its numbers: the
+  ear decides, the eye learns afterwards. The answers add up to a
   score per take, a ladder of your best voices on which takes climb and
   fall, and a tab on Progress that shows whether your newer takes win
   and which measures your ear follows. A friend can judge too; their
@@ -232,12 +234,12 @@ listening does not. `services.puptrainer.api.enable` and
 6. **Duel** plays two of your attempts at the same text, one after the
    other and equally loud: `A` and `B` play them, `←` and `→` say which
    sounds better, `↓` that you hear no difference, `Enter` brings the
-   next pair. Nothing is shown about either take until you have answered;
-   then the cards turn over, the preferred take climbs the ladder beside
-   them, and a row of paws fills with the day's duels. The Taste tab on
-   Progress shows whether your newer takes win and which measures your
-   ear follows.
+   next pair. The cards lie face down until you have answered; then they
+   turn over, the preferred take climbs the ladder beside them, and a row
+   of paws fills with the day's duels. The Taste tab on Progress shows
+   whether your newer takes win and which measures your ear follows.
 
+   ![A duel, face down](docs/assets/images/showcase_duel_cards.png)
    ![A duel, answered](docs/assets/images/showcase_duel.png)
 
 The texts of the exercises ("Anchor phrases") have buttons of their own
