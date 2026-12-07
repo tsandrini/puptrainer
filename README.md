@@ -72,10 +72,11 @@ The pictures show demo data: synthetic voices, no recording of anybody.
   is playing. On the answer they turn over, and each front says which
   take it was, with a picture of what was played and its numbers: the
   ear decides, the eye learns afterwards. The answers add up to a
-  score per take, a ladder of your best voices on which takes climb and
-  fall, and a tab on Progress that shows whether your newer takes win
-  and which measures your ear follows. A friend can judge too; their
-  answers are kept apart from yours.
+  score per take and a ladder of your best voices on which takes climb
+  and fall, each rung with its take's pitch, fullness and brightness and
+  how its latest duels went, and a tab on Progress that shows whether
+  your newer takes win and which measures your ear follows. A friend can
+  judge too; their answers are kept apart from yours.
 - **Shows resonance while you speak**: a live meter on the same strip,
   counted from your everyday takes or, for a held sound or a whisper, from
   the first sound of the take (or from wherever you set the zero). Beside
