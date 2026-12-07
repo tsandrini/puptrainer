@@ -1807,15 +1807,25 @@ try {
 		await page.keyboard.press('b');
 		await page.waitForSelector('[data-side=b] [data-testid=duel-play][data-sounding=true]');
 	};
-	const revealed = () =>
-		page.waitForSelector('[data-testid=duel-arena][data-state=revealed]', { timeout: 10_000 });
+	// the answer is in, and both cards have turned to their fronts
+	const revealed = async () => {
+		await page.waitForSelector('[data-testid=duel-arena][data-state=revealed]', {
+			timeout: 10_000
+		});
+		await page.waitForFunction(
+			() => document.querySelectorAll('[data-testid=duel-card][data-face=front]').length === 2
+		);
+	};
 	await page.goto(`/duel?kind=${encodeURIComponent(duelKind.kind)}`);
-	await page.waitForSelector('[data-testid=duel-card]');
+	// NOTE: the cards are on the table before the pair is: wait for what only a dealt card has
+	await page.waitForSelector('[data-testid=duel-card] [data-testid=duel-ring]');
 	check(
 		'a duel shows two cards and nothing about either take',
 		(await count(page, '[data-testid=duel-card]')) === 2 &&
+			(await count(page, '[data-testid=duel-card][data-face=back]')) === 2 &&
 			(await count(page, '[data-testid=duel-ring]')) === 2 &&
 			(await count(page, '[data-testid=duel-picture]')) === 0 &&
+			(await count(page, '[data-testid=duel-facts]')) === 0 &&
 			(await text(page, '[data-testid=duel-round]')) === 'Round 1' &&
 			(await page.getAttribute('[data-testid=duel-today]', 'data-done')) === '0' &&
 			(await count(page, '[data-testid=duel-reveal]')) === 0 &&
@@ -1830,6 +1840,14 @@ try {
 	);
 	await page.keyboard.press('ArrowLeft');
 	check('an arrow before both were heard chooses nothing', (await duelCount()) === 0);
+	check(
+		'the back of a card has a pattern made from its take',
+		(await until(
+			() => count(page, '[data-testid=duel-ornament][data-drawn=true]'),
+			(drawn) => drawn === 2,
+			10_000
+		)) === 2
+	);
 	await hearBoth();
 	check(
 		'one take sounds at a time, and the second is started from the keyboard',
@@ -1893,9 +1911,11 @@ try {
 			(await text(page, '[data-testid=duel-stats] [data-stat=duels]')).trim() === '1' &&
 			(await duelCount()) === 1
 	);
+	const facts = await page.locator('[data-testid=duel-facts]').allInnerTexts();
 	check(
-		'what differs between the two is set side by side',
-		(await text(page, '[data-testid=duel-differences]')).includes('Median pitch')
+		"each card says its take's numbers on its front",
+		facts.length === 2 && facts.every((card) => card.includes('Median pitch')),
+		facts.join(' | ').replace(/\s+/g, ' ')
 	);
 	// the next pair is another one, heard blind again; no difference is an answer too
 	await page.keyboard.press('Enter');

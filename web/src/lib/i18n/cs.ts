@@ -635,7 +635,6 @@ export const cs: Messages = {
 		open: 'Otevřít nahrávku',
 		compare: 'Porovnat obě',
 		later: 'nahraná později',
-		differences: 'Čím se liší',
 		none: 'Všechny dvojice z tohoto výběru jste za poslední týden rozhodli. Rozšiřte výběr, nahrajte nový pokus, nebo se vraťte za pár dní.',
 		empty:
 			'Souboj potřebuje dva pokusy stejného textu na jednom mikrofonu. Nahrajte pasáž dvakrát a mohou se tu potkat.',

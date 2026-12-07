@@ -631,7 +631,6 @@ export const en = {
 		open: 'Open the take',
 		compare: 'Compare the two',
 		later: 'recorded later',
-		differences: 'What differs between them',
 		none: 'You have judged every pair of this pool within the last week. Widen the pool, record a new attempt, or come back in a few days.',
 		empty:
 			'A duel needs two attempts of the same text on one microphone. Record a passage twice and they can meet here.',

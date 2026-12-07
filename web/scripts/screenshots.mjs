@@ -604,9 +604,25 @@ try {
 		ready: '[data-testid=compare-traces] canvas',
 		then: (page) => page.click('[data-testid=compare-align]')
 	});
+	await shoot('showcase_duel_cards', '/duel', {
+		height: 640,
+		ready: '[data-testid=duel-card] [data-testid=duel-ring]',
+		then: async (page) => {
+			const play = '[data-testid=duel-play]';
+			await page.waitForFunction(
+				(selector) => document.querySelectorAll(`${selector}:not([disabled])`).length === 2,
+				play
+			);
+			await page.waitForFunction(
+				() => document.querySelectorAll('[data-testid=duel-ornament][data-drawn=true]').length === 2
+			);
+			await page.locator(play).first().click();
+			await page.waitForSelector(`[data-side=a] ${play}[data-sounding=true]`);
+		}
+	});
 	await shoot('showcase_duel', '/duel', {
 		height: 700,
-		ready: '[data-testid=duel-card]',
+		ready: '[data-testid=duel-card] [data-testid=duel-ring]',
 		then: async (page) => {
 			const play = '[data-testid=duel-play]';
 			await page.waitForFunction(
@@ -619,6 +635,9 @@ try {
 			await page.waitForSelector(`[data-side=b] ${play}[data-sounding=true]`);
 			await page.keyboard.press('ArrowRight');
 			await page.waitForSelector('[data-testid=duel-arena][data-state=revealed]');
+			await page.waitForFunction(
+				() => document.querySelectorAll('[data-testid=duel-card][data-face=front]').length === 2
+			);
 			await page.waitForSelector('[data-testid=duel-rank]');
 			await page.waitForFunction(
 				() => document.querySelectorAll('[data-testid=duel-picture][data-drawn=true]').length === 2

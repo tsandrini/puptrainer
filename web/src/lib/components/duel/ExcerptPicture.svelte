@@ -15,8 +15,19 @@
 		type Column
 	} from '#lib/audio/spectrum.js';
 	import { theme } from '#lib/theme.svelte.js';
+	import { cn } from '#lib/utils.js';
 
-	let { excerpt, label }: { excerpt: Excerpt; label: string } = $props();
+	let {
+		excerpt,
+		label,
+		class: className = 'h-24'
+	}: {
+		excerpt: Excerpt;
+		/** What the picture is, for whoever cannot see it. */
+		label: string;
+		/** The picture's height. */
+		class?: string;
+	} = $props();
 
 	const COLUMNS = 240;
 	const LAYOUT = { rows: 72, gap: 0, levelRows: 0 };
@@ -66,7 +77,7 @@
 		bind:this={canvas}
 		width={COLUMNS}
 		height={layoutHeight(LAYOUT)}
-		class="h-24 w-full rounded-xl border bg-card"
+		class={cn('block w-full rounded-xl border bg-card', className)}
 		aria-hidden="true"
 	></canvas>
 </div>

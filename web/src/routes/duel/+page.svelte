@@ -2,24 +2,17 @@
 	// Voice duels: two takes of the same words, heard one after the other
 	// and equally loud, with nothing shown about either until the judge has
 	// said which sounds better (or that they hear no difference). The two
-	// stand against each other as cards, each with a ring that dances to
-	// what it plays. On the answer the cards turn over: which takes they
-	// were, a picture of what was played, what the answer did to their
-	// scores, and what differs between them. Beside it the takes of that
-	// text climb and fall on a ladder, and a row of paws fills up with the
-	// day's duels.
-	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
+	// lie face down against each other as playing cards (`DuelCard`). On
+	// the answer they lunge at each other and turn over: which takes they
+	// were, a picture of what was played, their numbers, and what the
+	// answer did to their scores. Beside it the takes of that text climb
+	// and fall on a ladder, and a row of paws fills up with the day's duels.
 	import ArrowRightIcon from '@lucide/svelte/icons/arrow-right';
 	import CrownIcon from '@lucide/svelte/icons/crown';
 	import EqualIcon from '@lucide/svelte/icons/equal';
-	import PlayIcon from '@lucide/svelte/icons/play';
-	import SquareIcon from '@lucide/svelte/icons/square';
 	import UndoIcon from '@lucide/svelte/icons/undo-2';
 	import ZapIcon from '@lucide/svelte/icons/zap';
 	import { onDestroy, tick, untrack } from 'svelte';
-	import { cubicOut } from 'svelte/easing';
-	import { Tween } from 'svelte/motion';
-	import { fly } from 'svelte/transition';
 	import {
 		createDuel,
 		deleteDuel,
@@ -46,17 +39,14 @@
 	import PersonSelect from '#lib/components/app/PersonSelect.svelte';
 	import VoiceMark from '#lib/components/app/VoiceMark.svelte';
 	import DailyPaws from '#lib/components/duel/DailyPaws.svelte';
-	import ExcerptPicture from '#lib/components/duel/ExcerptPicture.svelte';
+	import DuelCard, { type Front } from '#lib/components/duel/DuelCard.svelte';
 	import Ladder from '#lib/components/duel/Ladder.svelte';
-	import PawBurst from '#lib/components/duel/PawBurst.svelte';
-	import VoiceRing from '#lib/components/duel/VoiceRing.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import {
 		boardOf,
 		champion,
 		doneToday,
 		later,
-		moved,
 		moves,
 		REVEALED,
 		revealed,
@@ -65,19 +55,14 @@
 		winner,
 		type Side
 	} from '#lib/duel.js';
-	import { fmtDateTime, fmtMetric, fmtNumber, fmtSigned } from '#lib/format.js';
+	import { fmtMetric, fmtNumber, fmtSigned } from '#lib/format.js';
 	import { i18n } from '#lib/i18n/index.svelte.js';
 	import { newId } from '#lib/queue.svelte.js';
-	import { cn } from '#lib/utils.js';
 	import { ViewState } from '#lib/view.svelte.js';
 
 	const SIDES: Side[] = ['a', 'b'];
 	const NAME: Record<Side, string> = { a: 'A', b: 'B' };
 	const DAILY = 10;
-	/** Whoever asked their system for less motion gets the page without its moves. */
-	const calm =
-		typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-	const TURN_MS = calm ? 0 : 210;
 
 	const view = new ViewState('duel', { kind: '', everyday: false as boolean, judge: '' });
 	const v = view.value;
@@ -113,11 +98,8 @@
 
 	/** The button that goes on to the next pair: it takes the focus once the cards are turned over. */
 	let onward = $state<HTMLElement | null>(null);
-	/** The scores on the turned cards, counted from what they were to what they are. */
-	const tally: Record<Side, Tween<number>> = {
-		a: new Tween(0, { duration: calm ? 0 : 900, easing: cubicOut }),
-		b: new Tween(0, { duration: calm ? 0 : 900, easing: cubicOut })
-	};
+	/** Counts the pairs dealt: every pair gets cards of its own, face down. */
+	let deal = $state(0);
 
 	/** The id the answer to the pair on screen is stored under: a retry stores nothing twice. */
 	let ticket = '';
@@ -165,27 +147,31 @@
 		return measure?.unit ? `${text} ${measure.unit}` : text;
 	}
 	const rowTitle = (key: string) => i18n.pick(app.measure(key)?.titles) || key;
-	const rows = $derived(
-		takes === null
-			? []
-			: REVEALED.filter(
-					(row) => revealed(takes!.a, row) !== null && revealed(takes!.b, row) !== null
-				)
-	);
-
-	/** A card's face turning away, or towards the judge once the other has gone. */
-	function turnFace(_node: Element, { arriving }: { arriving: boolean }) {
-		return {
-			delay: arriving ? TURN_MS : 0,
-			duration: TURN_MS,
-			css: (t: number) =>
-				`transform: perspective(60rem) rotateY(${(arriving ? -1 : 1) * (1 - t) * 90}deg)`
-		};
-	}
+	/** What the fronts of the two cards say, once the judge has answered. */
+	const fronts = $derived.by<Record<Side, Front> | null>(() => {
+		if (!verdict || !takes) return null;
+		const [scored, both] = [verdict, takes];
+		const newer = later(both.a, both.b);
+		const front = (side: Side): Front => ({
+			take: both[side],
+			before: scored[`${side}_before`],
+			after: scored[`${side}_after`],
+			won: won === side,
+			lost: won !== null && won !== side,
+			later: newer === side,
+			facts: REVEALED.filter((row) => revealed(both[side], row) !== null).map((row) => ({
+				key: row.key,
+				title: rowTitle(row.key),
+				text: shown(both[side], row)
+			}))
+		});
+		return { a: front('a'), b: front('b') };
+	});
 
 	async function load(): Promise<void> {
 		const mine = ++turn;
 		sound.stop();
+		deal++;
 		pair = undefined;
 		takes = null;
 		verdict = null;
@@ -254,10 +240,6 @@
 				judge_id: judge?.id,
 				client_id: ticket
 			});
-			for (const side of SIDES) {
-				void tally[side].set(scored[`${side}_before`], { duration: 0 });
-				void tally[side].set(scored[`${side}_after`]);
-			}
 			verdict = scored;
 			// NOTE: Enter then goes on, wherever the focus was (a play button would play again)
 			void tick().then(() => onward?.focus());
@@ -416,7 +398,6 @@
 				class="grid items-stretch gap-x-2 gap-y-4 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
 			>
 				{#each SIDES as side, index (side)}
-					{@const take = verdict ? takes?.[side] : null}
 					{#if index === 1}
 						<div class="flex items-center justify-center gap-3 sm:flex-col">
 							<span
@@ -449,137 +430,24 @@
 							{/if}
 						</div>
 					{/if}
-					{#if !pair}
-						<div
-							class="card resting min-h-[15rem] animate-pulse sm:min-h-[19rem]"
-							style:--hue="var(--duel-{side})"
-						>
-							<span class="badge">{NAME[side]}</span>
-						</div>
-					{:else}
-						<div
-							class="card min-h-[15rem] sm:min-h-[19rem]"
-							class:left={side === 'a'}
-							class:right={side === 'b'}
-							class:sounding={sound.sounding === side}
-							class:winner={won === side}
-							class:loser={won !== null && won !== side}
-							style:--hue="var(--duel-{side})"
-							in:fly|global={{ x: side === 'a' ? -70 : 70, duration: calm ? 0 : 340 }}
-							data-testid="duel-card"
-							data-side={side}
-							data-won={won === side}
-						>
-							<span class="badge">{NAME[side]}</span>
-							{#if won === side && !calm}<PawBurst />{/if}
-							{#if !verdict}
-								<div
-									class="face flex flex-col items-center justify-center gap-4"
-									out:turnFace={{ arriving: false }}
-								>
-									<div class="grid place-items-center text-(--hue)">
-										<VoiceRing
-											class="col-start-1 row-start-1"
-											active={sound.sounding === side}
-											progress={sound.sounding === side ? sound.progress : 0}
-											heard={heard[side]}
-											read={(into) => sound.sounding === side && sound.spectrum(into)}
-											binHz={sound.binHz}
-										/>
-										<button
-											type="button"
-											class="col-start-1 row-start-1 grid size-[5.5rem] place-items-center rounded-full border-2 border-current bg-card shadow-md transition-transform outline-none hover:scale-105 focus-visible:ring-4 focus-visible:ring-current/30 active:scale-95 disabled:opacity-50"
-											disabled={!ready}
-											aria-label={sound.sounding === side
-												? i18n.t.duel.stop(NAME[side])
-												: i18n.t.duel.play(NAME[side])}
-											onclick={() => void play(side)}
-											data-testid="duel-play"
-											data-sounding={sound.sounding === side}
-											data-heard={heard[side]}
-										>
-											{#if sound.sounding === side}
-												<SquareIcon class="size-7 fill-current" />
-											{:else}
-												<PlayIcon class="size-9 translate-x-0.5 fill-current" />
-											{/if}
-										</button>
-									</div>
-									<Button
-										variant={both ? 'default' : 'outline'}
-										class={cn(both && 'pick')}
-										disabled={!both || saving}
-										onclick={() => void vote(side)}
-										data-testid="duel-prefer"
-									>
-										{#if side === 'a'}<ArrowLeftIcon />{/if}
-										{i18n.t.duel.prefer(NAME[side])}
-										{#if side === 'b'}<ArrowRightIcon />{/if}
-									</Button>
-								</div>
-							{:else if take}
-								{@const points = moved(verdict, side)}
-								<div
-									class="face flex flex-col justify-center gap-2 text-sm"
-									in:turnFace={{ arriving: true }}
-									data-testid="duel-reveal"
-								>
-									<ExcerptPicture excerpt={pair[side]} label={i18n.t.duel.picture} />
-									<div class="flex items-center justify-center gap-2">
-										<Button
-											size="icon-sm"
-											variant={sound.sounding === side ? 'default' : 'outline'}
-											class="rounded-full"
-											aria-label={sound.sounding === side
-												? i18n.t.duel.stop(NAME[side])
-												: i18n.t.duel.play(NAME[side])}
-											onclick={() => void play(side)}
-											data-testid="duel-replay"
-										>
-											{#if sound.sounding === side}<SquareIcon
-													class="fill-current"
-												/>{:else}<PlayIcon class="fill-current" />{/if}
-										</Button>
-										<a
-											class="inline-flex items-center gap-1.5 font-bold underline-offset-4 hover:underline"
-											href="/takes/{take.id}"
-											title={i18n.t.duel.open}
-										>
-											<VoiceMark intent={take.intent} />
-											{fmtDateTime(take.recorded_at, i18n.locale)}
-										</a>
-									</div>
-									<p class="text-xs text-muted-foreground">
-										{[
-											i18n.t.intent[take.intent],
-											takes && later(takes.a, takes.b) === side ? i18n.t.duel.later : '',
-											won === side ? i18n.t.duel.preferred : ''
-										]
-											.filter(Boolean)
-											.join(' · ')}
-									</p>
-									<p class="tabular-nums" data-testid="duel-score">
-										<span class="text-muted-foreground">{i18n.t.duel.score}</span>
-										<span class="text-2xl font-black">
-											{fmtNumber(tally[side].current, 0, i18n.locale)}
-										</span>
-										<span
-											class={cn(
-												'rounded-full px-1.5 py-0.5 text-xs font-bold',
-												points > 0
-													? 'bg-good/15 text-good'
-													: points < 0
-														? 'bg-muted text-muted-foreground'
-														: 'text-muted-foreground'
-											)}
-										>
-											{i18n.t.duel.points(fmtSigned(points, 0, i18n.locale))}
-										</span>
-									</p>
-								</div>
-							{/if}
-						</div>
-					{/if}
+					{#key deal}
+						<DuelCard
+							{side}
+							name={NAME[side]}
+							excerpt={pair?.[side] ?? null}
+							{ready}
+							active={sound.sounding === side}
+							progress={sound.sounding === side ? sound.progress : 0}
+							heard={heard[side]}
+							{both}
+							busy={saving}
+							front={fronts?.[side] ?? null}
+							read={(into) => sound.sounding === side && sound.spectrum(into)}
+							binHz={sound.binHz}
+							onplay={() => void play(side)}
+							onprefer={() => void vote(side)}
+						/>
+					{/key}
 				{/each}
 			</div>
 
@@ -635,36 +503,6 @@
 					{/if}
 				{/if}
 			</div>
-
-			{#if verdict && takes && rows.length}
-				<div class="panel mt-3 overflow-x-auto p-3" data-testid="duel-differences">
-					<h2 class="mb-1 text-sm font-bold">{i18n.t.duel.differences}</h2>
-					<table class="w-full text-sm tabular-nums">
-						<thead>
-							<tr class="text-left text-xs text-muted-foreground">
-								<th class="py-1 font-semibold"></th>
-								{#each SIDES as side (side)}
-									<th class="py-1 text-right font-black" style:color="var(--duel-{side})">
-										{NAME[side]}
-									</th>
-								{/each}
-							</tr>
-						</thead>
-						<tbody>
-							{#each rows as row (row.key)}
-								<tr class="border-t">
-									<td class="py-1.5 pr-2">{rowTitle(row.key)}</td>
-									{#each SIDES as side (side)}
-										<td class={cn('py-1.5 text-right', won === side && 'font-bold')}>
-											{shown(takes[side], row)}
-										</td>
-									{/each}
-								</tr>
-							{/each}
-						</tbody>
-					</table>
-				</div>
-			{/if}
 		{/if}
 	</section>
 
@@ -734,87 +572,6 @@
 </div>
 
 <style>
-	.card {
-		position: relative;
-		display: grid;
-		border-radius: 1.75rem;
-		border: 2px solid color-mix(in oklab, var(--hue) 55%, transparent);
-		background: linear-gradient(
-			180deg,
-			color-mix(in oklab, var(--hue) 11%, var(--card)),
-			var(--card) 60%
-		);
-		padding: 1.5rem 1.25rem 1.25rem;
-		text-align: center;
-		box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
-		transform: translateY(var(--lift, 0rem)) rotate(var(--lean, 0deg)) scale(var(--grow, 1));
-		transition:
-			transform 300ms cubic-bezier(0.2, 0.9, 0.3, 1.2),
-			box-shadow 300ms ease,
-			opacity 300ms ease,
-			border-color 300ms ease;
-	}
-	.card.resting {
-		opacity: 0.6;
-	}
-	/* NOTE: lean, lift and growth go through variables into one `transform`: */
-	/* the build's minifier drops a plain `rotate: 0deg`, and turned cards stayed askew */
-	@media (min-width: 40rem) {
-		.card.left {
-			--lean: -1deg;
-		}
-		.card.right {
-			--lean: 1deg;
-		}
-	}
-	.card.sounding {
-		--lean: 0deg;
-		--grow: 1.02;
-		border-color: var(--hue);
-		box-shadow:
-			0 0 0 4px color-mix(in oklab, var(--hue) 22%, transparent),
-			0 16px 36px -16px var(--hue);
-	}
-	/* NOTE: a turned card lies straight and keeps its size: a lean or a scale blurs its text */
-	.card.winner {
-		--lean: 0deg;
-		--lift: -0.35rem;
-		border-color: var(--hue);
-		box-shadow:
-			0 0 0 5px color-mix(in oklab, var(--hue) 30%, transparent),
-			0 20px 44px -16px var(--hue);
-	}
-	.card.loser {
-		--lean: 0deg;
-		--lift: 0.4rem;
-		opacity: 0.72;
-		box-shadow: none;
-	}
-	.face {
-		grid-area: 1 / 1;
-		backface-visibility: hidden;
-	}
-	.badge {
-		position: absolute;
-		top: -0.9rem;
-		left: 1.1rem;
-		display: grid;
-		place-items: center;
-		width: 2.25rem;
-		height: 2.25rem;
-		border-radius: 9999px;
-		background: var(--hue);
-		color: white;
-		font-weight: 900;
-		box-shadow: 0 2px 6px -1px var(--hue);
-	}
-	.card :global(.pick) {
-		background: var(--hue);
-		color: white;
-	}
-	.card :global(.pick:hover) {
-		background: color-mix(in oklab, var(--hue) 88%, black);
-	}
 	.versus {
 		transition:
 			background-color 300ms ease,
@@ -849,7 +606,6 @@
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.card,
 		.versus {
 			transition: none;
 		}
