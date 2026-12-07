@@ -615,6 +615,23 @@ export const en = {
 		everyday: 'Everyday voice too',
 		everydayHint:
 			'Off: only your attempts meet. On: your everyday takes join them, which shows how far the attempts have come.',
+		seconds: (count: string) => `${count} s`,
+		heard: 'heard',
+		unheard: 'not heard yet',
+		standing: (rank: number, of: number) => `#${rank} of ${of}`,
+		notes: {
+			everyday: 'everyday resonance',
+			darker: 'darker',
+			brighter: 'brighter',
+			typical: 'bright as women’s voices',
+			beyond: 'past adult voices',
+			lighter: 'lighter',
+			heavier: 'heavier',
+			thin: 'thin',
+			quieter: 'quieter',
+			'less-clear': 'less clear',
+			'r1-unreadable': 'R1 not readable'
+		} as Record<string, string>,
 		play: (side: string) => `Play ${side}`,
 		stop: (side: string) => `Stop ${side}`,
 		loading: 'Loading the recordings…',
@@ -643,10 +660,19 @@ export const en = {
 			title: 'Best voices',
 			help: [
 				'Your takes of this text by their score, the best first. After an answer the two takes of the duel are framed in their card’s colour, and a row slides to its new place when the order changes. The number after ± says about how far a score may be off: it shrinks with every duel a take is in.',
-				'A take with fewer than five duels is marked as provisional: its place can still move a lot.'
+				'A take with fewer than five duels is marked as provisional: its place can still move a lot.',
+				'A rung says which take it is, its pitch, its fullness and its brightness against your everyday voice, then how its latest duels went (a full dot is one it won, a grey one it lost, a ring no difference), its duels won, lost and without a difference, and the share it won.'
 			],
 			of: (name: string) => `of ${name}`,
 			recordHint: 'won, lost, no difference',
+			facts: {
+				pitch_median_hz: 'pitch',
+				fullness_shift_db: 'fullness',
+				brightness_pct: 'brightness'
+			} as Record<string, string>,
+			formHint: 'Its latest duels, the newest on the right: won, lost, or no difference.',
+			results: { won: 'won', lost: 'lost', tied: 'no difference' },
+			rateHint: 'The share of its duels it won; one with no difference counts as half.',
 			provisional: 'provisional',
 			entered: 'new',
 			best: 'the best so far',

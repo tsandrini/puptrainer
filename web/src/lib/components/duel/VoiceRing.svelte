@@ -12,6 +12,7 @@
 		heard = false,
 		read,
 		binHz,
+		size = 176,
 		class: className
 	}: {
 		/** Whether the excerpt of this ring sounds. */
@@ -24,14 +25,17 @@
 		read: (into: Uint8Array<ArrayBuffer>) => boolean;
 		/** How far apart the bins `read` fills lie, in Hz. */
 		binHz: number;
+		/** How wide and high the ring is, in pixels. */
+		size?: number;
 		class?: string;
 	} = $props();
 
 	const BARS = 44;
 	const [LOW_HZ, HIGH_HZ] = [90, 7000];
-	const SIZE = 176;
-	const INNER = 54;
-	const REACH = 34;
+	/** The ring's measures follow its size: where the bars start, how far they reach, how thick. */
+	const SIZE = $derived(size);
+	const INNER = $derived(0.307 * size);
+	const REACH = $derived(0.193 * size);
 
 	let canvas = $state<HTMLCanvasElement | null>(null);
 	const bins = new Uint8Array(new ArrayBuffer(1024));
@@ -65,7 +69,7 @@
 			const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
 			const length = heights[bar] * REACH;
 			context.globalAlpha = length > 1 ? 0.4 + 0.6 * heights[bar] : heard ? 0.6 : 0.3;
-			context.lineWidth = 4;
+			context.lineWidth = SIZE / 44;
 			context.beginPath();
 			context.moveTo(centre + cos * (INNER + 5), centre + sin * (INNER + 5));
 			context.lineTo(centre + cos * (INNER + 5 + length), centre + sin * (INNER + 5 + length));
@@ -83,7 +87,7 @@
 
 	$effect(() => {
 		// NOTE: the colours follow the theme, the dots whether it was heard
-		void [theme.dark, heard, canvas];
+		void [theme.dark, heard, canvas, SIZE];
 		if (!active) {
 			draw();
 			return;

@@ -25,6 +25,7 @@
 	} from '#lib/api/index.js';
 	import type {
 		DuelKind,
+		DuelOut,
 		DuelOutcome,
 		DuelPair,
 		DuelScored,
@@ -40,6 +41,7 @@
 	import VoiceMark from '#lib/components/app/VoiceMark.svelte';
 	import DailyPaws from '#lib/components/duel/DailyPaws.svelte';
 	import DuelCard, { type Front } from '#lib/components/duel/DuelCard.svelte';
+	import { factText, factTitle } from '#lib/components/duel/facts.js';
 	import Ladder from '#lib/components/duel/Ladder.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import {
@@ -55,7 +57,7 @@
 		winner,
 		type Side
 	} from '#lib/duel.js';
-	import { fmtMetric, fmtNumber, fmtSigned } from '#lib/format.js';
+	import { fmtNumber } from '#lib/format.js';
 	import { i18n } from '#lib/i18n/index.svelte.js';
 	import { newId } from '#lib/queue.svelte.js';
 	import { ViewState } from '#lib/view.svelte.js';
@@ -84,7 +86,8 @@
 	let voteLost = $state(false);
 	let ratings = $state.raw<Ratings | null>(null);
 	let ratingsLost = $state(false);
-	/** How many duels this judge has judged today. */
+	/** This judge's duels, the newest first, and how many of them were judged today. */
+	let duels = $state.raw<DuelOut[]>([]);
 	let today = $state(0);
 	/** The default person's takes by id, for the list of the best ones. */
 	let known = $state.raw<Record<string, TakeOut>>({});
@@ -134,19 +137,19 @@
 	}
 	const kindOf = (key: string | null | undefined) => pool?.find((found) => found.kind === key);
 
-	/** A number of `REVEALED` as it is shown: a metric with its unit, a distance with its sign. */
-	function shown(take: TakeOut, row: (typeof REVEALED)[number]): string {
-		const value = revealed(take, row);
-		if (value === null) return '–';
-		if (row.from === 'metric') {
-			const metric = app.metric(row.key);
-			return metric ? fmtMetric(value, metric, i18n.locale) : `${value}`;
-		}
-		const measure = app.measure(row.key);
-		const text = fmtSigned(value, measure?.decimals ?? 1, i18n.locale);
-		return measure?.unit ? `${text} ${measure.unit}` : text;
+	/** Where a take stands on the ladder of its text; null while it is not on it. */
+	function standing(takeId: string): Front['standing'] {
+		const rating = board.find((found) => found.take_id === takeId);
+		return rating
+			? {
+					rank: rating.rank,
+					of: board.length,
+					wins: rating.wins,
+					losses: rating.losses,
+					ties: rating.ties
+				}
+			: null;
 	}
-	const rowTitle = (key: string) => i18n.pick(app.measure(key)?.titles) || key;
 	/** What the fronts of the two cards say, once the judge has answered. */
 	const fronts = $derived.by<Record<Side, Front> | null>(() => {
 		if (!verdict || !takes) return null;
@@ -159,11 +162,13 @@
 			won: won === side,
 			lost: won !== null && won !== side,
 			later: newer === side,
+			notes: (both[side].reading?.notes ?? []).flatMap((note) => i18n.t.duel.notes[note] ?? []),
 			facts: REVEALED.filter((row) => revealed(both[side], row) !== null).map((row) => ({
 				key: row.key,
-				title: rowTitle(row.key),
-				text: shown(both[side], row)
-			}))
+				title: factTitle(row.key),
+				text: factText(both[side], row)
+			})),
+			standing: standing(both[side].id)
 		});
 		return { a: front('a'), b: front('b') };
 	});
@@ -207,9 +212,10 @@
 	async function refresh(): Promise<void> {
 		if (!judge) return;
 		try {
-			const [found, duels] = await Promise.all([fetchRatings(judge.id), fetchDuels(judge.id)]);
+			const [found, judged] = await Promise.all([fetchRatings(judge.id), fetchDuels(judge.id)]);
 			ratings = found;
-			today = doneToday(duels, new Date());
+			duels = judged;
+			today = doneToday(judged, new Date());
 			ratingsLost = false;
 		} catch {
 			ratingsLost = true;
@@ -365,7 +371,7 @@
 </div>
 
 <div
-	class="grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+	class="grid items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]"
 	style:--duel-a="var(--series-1)"
 	style:--duel-b="var(--series-2)"
 >
@@ -435,6 +441,7 @@
 							{side}
 							name={NAME[side]}
 							excerpt={pair?.[side] ?? null}
+							caption={kindName(kindOf(pair?.kind))}
 							{ready}
 							active={sound.sounding === side}
 							progress={sound.sounding === side ? sound.progress : 0}
@@ -530,7 +537,7 @@
 			{:else if !board.length}
 				<p class="text-sm text-muted-foreground">{i18n.t.duel.board.none}</p>
 			{:else}
-				<Ladder {board} {known} moved={climbed} {entered} {fresh} />
+				<Ladder {board} {known} {duels} moved={climbed} {entered} {fresh} />
 			{/if}
 		</section>
 

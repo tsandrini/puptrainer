@@ -2,7 +2,7 @@
 // score, how often the later take or the same answer won, and which
 // measurements to set side by side once a pair is revealed.
 
-import type { DuelOutcome, DuelScored, Rating, Ratings, TakeOut } from './api/types.js';
+import type { DuelOut, DuelOutcome, DuelScored, Rating, Ratings, TakeOut } from './api/types.js';
 import { shiftOf } from './targets.js';
 
 export type Side = 'a' | 'b';
@@ -22,15 +22,25 @@ export const winner = (outcome: DuelOutcome): Side | null => (outcome === 'tie' 
 export const boardOf = (ratings: Ratings | null, kind: string | null): Rating[] =>
 	(ratings?.ratings ?? []).filter((rating) => kind === null || rating.kind === kind);
 
-/** What is set side by side when a pair is revealed: a metric of the take, or a shift of its reading. */
+/**
+ * What the front of a card says of its take, in this order: a metric of the take, or a
+ * shift of its reading against the everyday voice.
+ */
 export const REVEALED = [
 	{ key: 'pitch_median_hz', from: 'metric' },
+	{ key: 'pitch_shift_st', from: 'shift' },
 	{ key: 'pitch_above_220_pct', from: 'metric' },
+	{ key: 'pitch_sd_st', from: 'metric' },
 	{ key: 'brightness_pct', from: 'shift' },
+	{ key: 'r1_shift_pct', from: 'shift' },
 	{ key: 'fullness_shift_db', from: 'shift' },
 	{ key: 'lightness_shift_db', from: 'shift' },
-	{ key: 'clarity_shift_db', from: 'shift' }
+	{ key: 'clarity_shift_db', from: 'shift' },
+	{ key: 'level_shift_db', from: 'shift' }
 ] as const;
+
+/** What a rung of the ladder says of its take: the three numbers the training turns on. */
+export const RUNG = [REVEALED[0], REVEALED[6], REVEALED[4]] as const;
 
 /** One of `REVEALED` for a take; null when the take has no such number. */
 export function revealed(take: TakeOut, row: (typeof REVEALED)[number]): number | null {
@@ -70,6 +80,34 @@ export const champion = (board: readonly Rating[]): string | null => board[0]?.t
 export function doneToday(duels: readonly { created_at: string }[], now: Date): number {
 	const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 	return duels.filter((duel) => Date.parse(duel.created_at) >= midnight).length;
+}
+
+/** How a take came out of a duel: won, lost, or neither was preferred. */
+export type Result = 'won' | 'lost' | 'tied';
+
+/**
+ * A take's latest duels, oldest first: its form, as a league table shows a team's.
+ *
+ * @param duels the duels, in any order
+ * @param takeId the take
+ * @param count how many of the latest to give
+ */
+export function form(
+	duels: readonly Pick<DuelOut, 'take_a_id' | 'take_b_id' | 'outcome' | 'created_at'>[],
+	takeId: string,
+	count = 5
+): Result[] {
+	return duels
+		.filter((duel) => duel.take_a_id === takeId || duel.take_b_id === takeId)
+		.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+		.slice(-count)
+		.map((duel) =>
+			duel.outcome === 'tie'
+				? 'tied'
+				: (duel.outcome === 'a') === (duel.take_a_id === takeId)
+					? 'won'
+					: 'lost'
+		);
 }
 
 /** Which of two takes was recorded later; null when at the same moment. */

@@ -8,6 +8,7 @@
 	// its numbers, and what the answer did to its score.
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import ArrowRightIcon from '@lucide/svelte/icons/arrow-right';
+	import CheckIcon from '@lucide/svelte/icons/check';
 	import CrownIcon from '@lucide/svelte/icons/crown';
 	import PlayIcon from '@lucide/svelte/icons/play';
 	import SquareIcon from '@lucide/svelte/icons/square';
@@ -38,14 +39,19 @@
 		lost: boolean;
 		/** Whether it was recorded later than the other. */
 		later: boolean;
+		/** What its reading says of it, in a word or two each. */
+		notes: string[];
 		/** The take's numbers, each with its name. */
 		facts: { key: string; title: string; text: string }[];
+		/** Where it stands among the takes of its text now; null until the scores are in. */
+		standing: { rank: number; of: number; wins: number; losses: number; ties: number } | null;
 	};
 
 	let {
 		side,
 		name,
 		excerpt,
+		caption,
 		ready,
 		active,
 		progress,
@@ -63,6 +69,8 @@
 		name: string;
 		/** What it plays; null while the pair is on its way. */
 		excerpt: Excerpt | null;
+		/** What both cards have in common, said on the back: the words they say. */
+		caption: string;
 		/** Whether its recording is decoded, so that it can play. */
 		ready: boolean;
 		/** Whether it sounds right now, and how far through. */
@@ -151,7 +159,15 @@
 				{#if excerpt && !answered}
 					<div class="grid place-items-center">
 						<span class="plate col-start-1 row-start-1" aria-hidden="true"></span>
-						<VoiceRing class="col-start-1 row-start-1" {active} {progress} {heard} {read} {binHz} />
+						<VoiceRing
+							class="col-start-1 row-start-1"
+							size={216}
+							{active}
+							{progress}
+							{heard}
+							{read}
+							{binHz}
+						/>
 						<button
 							type="button"
 							class="play col-start-1 row-start-1"
@@ -171,6 +187,7 @@
 					</div>
 					<Button
 						variant="outline"
+						size="lg"
 						class={cn('prefer', both && 'ripe')}
 						disabled={!both || busy}
 						onclick={onprefer}
@@ -180,6 +197,18 @@
 						{i18n.t.duel.prefer(name)}
 						{#if side === 'b'}<ArrowRightIcon />{/if}
 					</Button>
+					<p class="caption" data-testid="duel-caption">
+						<span class="truncate">{caption}</span>
+						<span>
+							{i18n.t.duel.seconds(fmtNumber(excerpt.duration_s, 0, i18n.locale))} ·
+							{#if heard}
+								<CheckIcon class="inline size-3.5" />
+								{i18n.t.duel.heard}
+							{:else}
+								{i18n.t.duel.unheard}
+							{/if}
+						</span>
+					</p>
 				{/if}
 			</div>
 		{:else if front && excerpt}
@@ -188,21 +217,17 @@
 				{#if front.won}
 					<span class="crown" title={i18n.t.duel.preferred}><CrownIcon class="size-4" /></span>
 				{/if}
-				<a
-					class="mx-8 flex items-center justify-center gap-1.5 text-sm font-bold underline-offset-4 hover:underline"
-					href="/takes/{front.take.id}"
-					title={i18n.t.duel.open}
-				>
+				<a class="title" href="/takes/{front.take.id}" title={i18n.t.duel.open}>
 					<VoiceMark intent={front.take.intent} />
 					{fmtDateTime(front.take.recorded_at, i18n.locale)}
 				</a>
-				<p class="mx-8 text-center text-xs text-muted-foreground">
+				<p class="sub">
 					{[i18n.t.intent[front.take.intent], front.later ? i18n.t.duel.later : '']
 						.filter(Boolean)
 						.join(' · ')}
 				</p>
 				<div class="relative">
-					<ExcerptPicture {excerpt} label={i18n.t.duel.picture} class="h-28" />
+					<ExcerptPicture {excerpt} label={i18n.t.duel.picture} class="picture" />
 					<Button
 						size="icon-sm"
 						variant={active ? 'default' : 'outline'}
@@ -216,28 +241,43 @@
 							/>{/if}
 					</Button>
 				</div>
+				{#if front.notes.length}
+					<p class="notes" data-testid="duel-notes">
+						{#each front.notes as note (note)}<span>{note}</span>{/each}
+					</p>
+				{/if}
 				<dl class="facts" data-testid="duel-facts">
 					{#each front.facts as fact (fact.key)}
 						<dt>{fact.title}</dt>
 						<dd>{fact.text}</dd>
 					{/each}
 				</dl>
-				<p class="score" data-testid="duel-score">
-					<span class="text-xs text-muted-foreground">{i18n.t.duel.score}</span>
-					<span class="text-2xl font-black">{fmtNumber(score.current, 0, i18n.locale)}</span>
-					<span
-						class={cn(
-							'rounded-full px-1.5 py-0.5 text-xs font-bold',
-							points > 0
-								? 'bg-good/15 text-good'
-								: points < 0
-									? 'bg-muted text-muted-foreground'
-									: 'text-muted-foreground'
-						)}
-					>
-						{i18n.t.duel.points(fmtSigned(points, 0, i18n.locale))}
-					</span>
-				</p>
+				<div class="score" data-testid="duel-score">
+					<p>
+						<span class="label">{i18n.t.duel.score}</span>
+						<span class="points">{fmtNumber(score.current, 0, i18n.locale)}</span>
+						<span
+							class={cn(
+								'rounded-full px-1.5 py-0.5 font-bold',
+								points > 0
+									? 'bg-good/15 text-good'
+									: points < 0
+										? 'bg-muted text-muted-foreground'
+										: 'text-muted-foreground'
+							)}
+						>
+							{i18n.t.duel.points(fmtSigned(points, 0, i18n.locale))}
+						</span>
+					</p>
+					{#if front.standing}
+						<p class="label" data-testid="duel-standing">
+							{i18n.t.duel.standing(front.standing.rank, front.standing.of)} ·
+							<span title={i18n.t.duel.board.recordHint}>
+								{front.standing.wins}–{front.standing.losses}–{front.standing.ties}
+							</span>
+						</p>
+					{/if}
+				</div>
 			</div>
 		{/if}
 	</div>
@@ -248,7 +288,7 @@
 	/* lift go through variables into one `transform`: the build drops a plain `rotate: 0deg` */
 	.seat {
 		position: relative;
-		width: min(100%, 18.5rem);
+		width: min(100%, 23rem);
 		margin-inline: auto;
 		transform: translateY(var(--lift, 0rem)) rotate(var(--lean, 0deg));
 		transition:
@@ -283,6 +323,7 @@
 	}
 
 	.card {
+		container-type: inline-size;
 		aspect-ratio: 5 / 7;
 		border-radius: 1.15rem;
 		background: var(--card);
@@ -321,7 +362,7 @@
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 0.6rem;
+		gap: 0.45rem;
 		color: white;
 		background: linear-gradient(
 			155deg,
@@ -348,7 +389,7 @@
 	}
 	.mark {
 		position: relative;
-		font-size: 3.6rem;
+		font-size: 4.4rem;
 		font-weight: 900;
 		line-height: 1;
 		text-shadow:
@@ -357,8 +398,8 @@
 	}
 	/* NOTE: a plain disc under the ring, so that its bars are not lost among the dots */
 	.plate {
-		width: 11.5rem;
-		height: 11.5rem;
+		width: 14.25rem;
+		height: 14.25rem;
 		border-radius: 9999px;
 		background: radial-gradient(
 			circle,
@@ -374,8 +415,8 @@
 		position: relative;
 		display: grid;
 		place-items: center;
-		width: 5.5rem;
-		height: 5.5rem;
+		width: 6.75rem;
+		height: 6.75rem;
 		border-radius: 9999px;
 		background: var(--card);
 		color: var(--hue);
@@ -413,31 +454,84 @@
 	.back :global(.prefer.ripe:hover) {
 		background: color-mix(in oklab, white 88%, var(--hue));
 	}
+	.caption {
+		position: relative;
+		display: grid;
+		justify-items: center;
+		max-width: 86%;
+		border-radius: 0.6rem;
+		background: color-mix(in oklab, var(--hue) 62%, black);
+		padding: 0.2rem 0.6rem;
+		font-size: 0.75rem;
+		line-height: 1.35;
+		text-align: center;
+	}
+	.caption span:first-child {
+		max-width: 100%;
+		font-weight: 800;
+	}
 
+	/* NOTE: the front's type and its picture follow the card's width (cqw), so that a */
+	/* narrower card is the same card smaller and nothing falls off its lower edge */
 	.front {
 		display: flex;
 		flex-direction: column;
-		gap: 0.35rem;
+		gap: 1.1cqw;
 		border: 2px solid var(--hue);
-		padding: 0.6rem 0.65rem 0.55rem;
+		padding: 2.6cqw 2.8cqw 2.2cqw;
+		font-size: clamp(0.62rem, 3.8cqw, 0.92rem);
 		background: linear-gradient(
 			180deg,
 			color-mix(in oklab, var(--hue) 12%, var(--card)),
 			var(--card) 42%
 		);
 	}
+	.title {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.4em;
+		margin-inline: 9cqw;
+		font-size: 1.12em;
+		font-weight: 800;
+	}
+	.title:hover {
+		text-decoration: underline;
+		text-underline-offset: 0.25em;
+	}
+	.sub {
+		margin-inline: 9cqw;
+		text-align: center;
+		font-size: 0.86em;
+		color: var(--muted-foreground);
+	}
+	.front :global(.picture) {
+		height: 25cqw;
+	}
+	.notes {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.35em;
+		font-size: 0.82em;
+	}
+	.notes span {
+		border-radius: 9999px;
+		background: color-mix(in oklab, var(--hue) 14%, transparent);
+		padding: 0.05em 0.6em;
+		font-weight: 700;
+	}
 	.facts {
 		display: grid;
 		grid-template-columns: 1fr auto;
 		margin-block: auto;
-		font-size: 0.8rem;
 		line-height: 1.2;
 		font-variant-numeric: tabular-nums;
 	}
 	.facts dt,
 	.facts dd {
 		border-top: 1px dashed var(--border);
-		padding-block: 0.28rem;
+		padding-block: 0.27em;
 	}
 	.facts dt:first-of-type,
 	.facts dd:first-of-type {
@@ -447,15 +541,24 @@
 		color: var(--muted-foreground);
 	}
 	.facts dd {
-		padding-left: 0.5rem;
+		padding-left: 0.6em;
 		text-align: right;
 		font-weight: 700;
 	}
 	.score {
 		border-top: 2px solid color-mix(in oklab, var(--hue) 35%, transparent);
-		padding-top: 0.3rem;
+		padding-top: 0.3em;
 		text-align: center;
+		font-size: 0.86em;
 		font-variant-numeric: tabular-nums;
+	}
+	.score .points {
+		font-size: 2.1em;
+		font-weight: 900;
+		line-height: 1.1;
+	}
+	.score .label {
+		color: var(--muted-foreground);
 	}
 	.crown {
 		position: absolute;
@@ -478,7 +581,7 @@
 		display: grid;
 		justify-items: center;
 		gap: 0.1rem;
-		font-size: 1.05rem;
+		font-size: 1.25rem;
 		font-weight: 900;
 		line-height: 1;
 	}

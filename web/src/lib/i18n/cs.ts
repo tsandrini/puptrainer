@@ -619,6 +619,23 @@ export const cs: Messages = {
 		everyday: 'I běžný hlas',
 		everydayHint:
 			'Vypnuto: potkávají se jen vaše pokusy. Zapnuto: přidají se k nim nahrávky běžného hlasu, což ukáže, jak daleko pokusy došly.',
+		seconds: (count: string) => `${count} s`,
+		heard: 'slyšeno',
+		unheard: 'zatím neslyšeno',
+		standing: (rank: number, of: number) => `${rank}. z ${of}`,
+		notes: {
+			everyday: 'běžná rezonance',
+			darker: 'tmavší',
+			brighter: 'jasnější',
+			typical: 'jasný jako ženské hlasy',
+			beyond: 'za dospělými hlasy',
+			lighter: 'lehčí',
+			heavier: 'těžší',
+			thin: 'tenký',
+			quieter: 'tišší',
+			'less-clear': 'méně čistý',
+			'r1-unreadable': 'R1 nelze přečíst'
+		},
 		play: (side: string) => `Přehrát ${side}`,
 		stop: (side: string) => `Zastavit ${side}`,
 		loading: 'Načítám nahrávky…',
@@ -647,10 +664,19 @@ export const cs: Messages = {
 			title: 'Nejlepší hlasy',
 			help: [
 				'Vaše nahrávky tohoto textu podle skóre, nejlepší první. Po odpovědi jsou obě nahrávky souboje orámované barvou své karty a řádek sjede na nové místo, když se pořadí změní. Číslo za ± říká, o kolik asi může skóre být vedle: zmenšuje se s každým soubojem, kterého se nahrávka účastní.',
-				'Nahrávka s méně než pěti souboji je označená jako předběžná: její místo se ještě může hodně pohnout.'
+				'Nahrávka s méně než pěti souboji je označená jako předběžná: její místo se ještě může hodně pohnout.',
+				'Příčka říká, která nahrávka to je, její výšku, plnost a jas proti vašemu běžnému hlasu, pak jak dopadly její poslední souboje (plná tečka je výhra, šedá prohra, kroužek bez rozdílu), kolik soubojů vyhrála, prohrála a kolik skončilo bez rozdílu, a jaký podíl vyhrála.'
 			],
 			of: (name: string) => `· ${name}`,
 			recordHint: 'výhry, prohry, bez rozdílu',
+			facts: {
+				pitch_median_hz: 'výška',
+				fullness_shift_db: 'plnost',
+				brightness_pct: 'jas'
+			},
+			formHint: 'Její poslední souboje, nejnovější vpravo: výhra, prohra, nebo bez rozdílu.',
+			results: { won: 'výhra', lost: 'prohra', tied: 'bez rozdílu' },
+			rateHint: 'Podíl soubojů, které vyhrála; souboj bez rozdílu se počítá za půl.',
 			provisional: 'předběžné',
 			entered: 'nová',
 			best: 'zatím nejlepší',

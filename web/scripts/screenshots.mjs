@@ -559,15 +559,18 @@ try {
 	 *
 	 * @param {string} name The file's name, without its ending.
 	 * @param {string} path Where in the app.
-	 * @param {{ dark?: boolean, height?: number, ready: string, then?: (page: any) => Promise<void> }} how
+	 * @param {{ dark?: boolean, height?: number, scale?: number, ready: string, then?: (page: any) => Promise<void> }} how
 	 *     `ready` is a selector that is there once the page has drawn; `then` does what
-	 *     is left to do before the picture.
+	 *     is left to do before the picture; `scale` makes the picture that much smaller
+	 *     than the window (a picture full of fine detail outgrows the repository's limit
+	 *     of 500 kB otherwise).
 	 */
-	async function shoot(name, path, { dark = false, height = SIZE.height, ready, then }) {
+	async function shoot(name, path, { dark = false, height = SIZE.height, scale = 1, ready, then }) {
 		const context = await browser.newContext({
 			baseURL: args.base,
 			locale: 'en-GB',
 			viewport: { ...SIZE, height },
+			deviceScaleFactor: scale,
 			colorScheme: dark ? 'dark' : 'light',
 			permissions: ['microphone']
 		});
@@ -605,7 +608,8 @@ try {
 		then: (page) => page.click('[data-testid=compare-align]')
 	});
 	await shoot('showcase_duel_cards', '/duel', {
-		height: 640,
+		height: 740,
+		scale: 0.8,
 		ready: '[data-testid=duel-card] [data-testid=duel-ring]',
 		then: async (page) => {
 			const play = '[data-testid=duel-play]';
@@ -621,7 +625,7 @@ try {
 		}
 	});
 	await shoot('showcase_duel', '/duel', {
-		height: 700,
+		height: 760,
 		ready: '[data-testid=duel-card] [data-testid=duel-ring]',
 		then: async (page) => {
 			const play = '[data-testid=duel-play]';

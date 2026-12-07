@@ -1859,6 +1859,13 @@ try {
 		(await page.getAttribute('[data-side=a] [data-testid=duel-ring]', 'data-active')) === 'false' &&
 			(await page.getAttribute('[data-side=b] [data-testid=duel-ring]', 'data-active')) === 'true'
 	);
+	const captions = await page.locator('[data-testid=duel-caption]').allInnerTexts();
+	check(
+		'the back says what both cards have in common, and that each was heard',
+		captions.length === 2 &&
+			captions.every((caption) => /\d s/.test(caption) && /heard/.test(caption)),
+		captions.join(' | ').replace(/\s+/g, ' ')
+	);
 	await page.keyboard.press('ArrowLeft');
 	await revealed();
 	const firstScores = await page.locator('[data-testid=duel-score]').allInnerTexts();
@@ -1904,6 +1911,29 @@ try {
 		(await page.getAttribute('[data-testid=duel-today]', 'data-done')) === '1' &&
 			(await count(page, '[data-testid=duel-card][data-side=a] [data-testid=duel-burst]')) === 1 &&
 			(await count(page, '[data-testid=duel-card][data-side=b] [data-testid=duel-burst]')) === 0
+	);
+	const standings = await until(
+		() => page.locator('[data-testid=duel-standing]').allInnerTexts(),
+		(found) => found.length === 2,
+		10_000
+	);
+	check(
+		'a turned card says where its take stands and how its duels went',
+		standings.length === 2 &&
+			standings.some((line) => line.includes('#1 of 2') && line.includes('1–0–0')) &&
+			standings.some((line) => line.includes('#2 of 2') && line.includes('0–1–0')),
+		standings.join(' | ').replace(/\s+/g, ' ')
+	);
+	const rung = (await text(page, '[data-testid=duel-rank]')).replace(/\s+/g, ' ');
+	check(
+		"a rung of the ladder says its take's pitch, its latest duels and the share it won",
+		/pitch \d+ Hz/.test(rung) &&
+			rung.includes('100 %') &&
+			(await count(page, '[data-testid=duel-rank]:first-child [data-testid=duel-form] i.won')) ===
+				1 &&
+			(await count(page, '[data-testid=duel-rank]:last-child [data-testid=duel-form] i.lost')) ===
+				1,
+		rung
 	);
 	check(
 		'the two takes are listed by their score, and the duel is counted',

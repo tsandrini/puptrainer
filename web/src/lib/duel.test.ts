@@ -4,6 +4,7 @@ import {
 	boardOf,
 	champion,
 	doneToday,
+	form,
 	later,
 	moved,
 	moves,
@@ -102,6 +103,25 @@ describe('duels', () => {
 		});
 		expect(doneToday([at(0), at(14), at(23, 5)], now)).toBe(2);
 		expect(doneToday([], now)).toBe(0);
+	});
+
+	it('gives a take its latest results, oldest first, whichever side it stood on', () => {
+		const duel = (a: string, b: string, outcome: 'a' | 'b' | 'tie', day: number) => ({
+			take_a_id: a,
+			take_b_id: b,
+			outcome,
+			created_at: `2026-12-0${day}T10:00:00Z`
+		});
+		const duels = [
+			duel('x', 'y', 'a', 3),
+			duel('y', 'x', 'a', 1),
+			duel('z', 'x', 'tie', 2),
+			duel('y', 'z', 'b', 4)
+		];
+		expect(form(duels, 'x')).toEqual(['lost', 'tied', 'won']);
+		expect(form(duels, 'x', 2)).toEqual(['tied', 'won']);
+		expect(form(duels, 'z')).toEqual(['tied', 'won']);
+		expect(form(duels, 'nobody')).toEqual([]);
 	});
 
 	it('knows which take was recorded later', () => {
