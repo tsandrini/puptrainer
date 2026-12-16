@@ -132,14 +132,14 @@ The pictures show demo data: synthetic voices, no recording of anybody.
 With [Nix](https://nixos.org) (flakes enabled):
 
 ```sh
-# the API, serving the web app on http://127.0.0.1:8437
+# the API, serving the web app on http://127.0.0.1:9437
 nix run github:tsandrini/puptrainer
 
 # in a second terminal: the analysis worker
 nix shell github:tsandrini/puptrainer -c puptrainer-worker
 ```
 
-Open <http://127.0.0.1:8437>. The microphone needs a secure page, which
+Open <http://127.0.0.1:9437>. The microphone needs a secure page, which
 `localhost` is; from another device you need HTTPS in front of it.
 
 Without Nix: Python 3.12 or newer and Node 22 or newer.
@@ -156,10 +156,10 @@ Settings are environment variables:
 | Variable                 | Default                     | What                                   |
 | ------------------------ | --------------------------- | -------------------------------------- |
 | `PUPTRAINER_DATA_DIR`    | `~/.local/share/puptrainer` | Database, its snapshots and recordings |
-| `PUPTRAINER_BIND`        | `127.0.0.1:8437`            | Where the API listens                  |
+| `PUPTRAINER_BIND`        | `127.0.0.1:9437`            | Where the API listens                  |
 | `PUPTRAINER_WEB_DIR`     | unset (set by Nix)          | The built web app to serve             |
 | `PUPTRAINER_CONTENT_DIR` | `content` (set by Nix)      | Passages, protocols, metric texts      |
-| `PUPTRAINER_API_URL`     | `http://127.0.0.1:8437`     | Where the worker reaches the API       |
+| `PUPTRAINER_API_URL`     | `http://127.0.0.1:9437`     | Where the worker reaches the API       |
 | `PUPTRAINER_TOKEN_FILE`  | unset                       | A file with the access token           |
 
 Without a token the API is open: keep it on `127.0.0.1`. To reach it from
@@ -177,7 +177,7 @@ system services, with the data in `/var/lib/puptrainer`:
 
   # in the machine's configuration:
   imports = [ inputs.puptrainer.nixosModules.default ];
-  services.puptrainer.enable = true; # http://localhost:8437
+  services.puptrainer.enable = true; # http://localhost:9437
 }
 ```
 
@@ -187,7 +187,7 @@ beyond the machine without one:
 ```nix
 services.puptrainer = {
   enable = true;
-  bind = "0.0.0.0:8437";
+  bind = "0.0.0.0:9437";
   tokenFile = config.age.secrets.puptrainer-token.path; # any root-readable file
   openFirewall = true;
 };
@@ -315,7 +315,7 @@ process-compose up      # API, worker and the web dev server
 nix flake check         # every lint, test, the end-to-end run and the VM test
 ```
 
-Then open <http://localhost:8436>. `process-compose up -D` keeps the three
+Then open <http://localhost:9436>. `process-compose up -D` keeps the three
 running in the background (`process-compose attach` to look,
 `process-compose down` to stop). This is also a fine way to simply use the
 app on your own machine.

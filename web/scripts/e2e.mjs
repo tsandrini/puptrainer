@@ -6,8 +6,8 @@
 // a session, microphone refused, a file that is not audio, a failed
 // analysis, clipping, a strained rep, a hoarse check-in).
 //
-//   node web/scripts/e2e.mjs --base http://127.0.0.1:8437 --worker "puptrainer-worker" \
-//     [--locked http://127.0.0.1:8438 --token SECRET]
+//   node web/scripts/e2e.mjs --base http://127.0.0.1:9437 --worker "puptrainer-worker" \
+//     [--locked http://127.0.0.1:9438 --token SECRET]
 //
 // `--worker` is the command that runs the analysis worker; the script
 // starts it itself, after it has seen the app without one. `--locked` is a
@@ -25,7 +25,7 @@ import { parseArgs } from 'node:util';
 
 const { values: args } = parseArgs({
 	options: {
-		base: { type: 'string', default: 'http://127.0.0.1:8437' },
+		base: { type: 'string', default: 'http://127.0.0.1:9437' },
 		worker: { type: 'string' },
 		locked: { type: 'string' },
 		token: { type: 'string' }

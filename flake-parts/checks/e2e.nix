@@ -29,28 +29,28 @@ runCommand "puptrainer-e2e"
   }
   ''
     export HOME=$TMPDIR
-    export PUPTRAINER_DATA_DIR=$TMPDIR/data PUPTRAINER_BIND=127.0.0.1:8437
+    export PUPTRAINER_DATA_DIR=$TMPDIR/data PUPTRAINER_BIND=127.0.0.1:9437
 
     puptrainer-api > api.log 2>&1 &
     api=$!
     trap 'kill $api 2>/dev/null || true' EXIT
     for _ in $(seq 1 60); do
-      curl --silent --fail http://127.0.0.1:8437/api/v1/health > /dev/null && break
+      curl --silent --fail http://127.0.0.1:9437/api/v1/health > /dev/null && break
       sleep 0.5
     done
 
     # NOTE: a second API that asks for a token, for the sign-in checks
-    PUPTRAINER_DATA_DIR=$TMPDIR/locked PUPTRAINER_BIND=127.0.0.1:8438 PUPTRAINER_TOKEN=e2e-secret \
+    PUPTRAINER_DATA_DIR=$TMPDIR/locked PUPTRAINER_BIND=127.0.0.1:9438 PUPTRAINER_TOKEN=e2e-secret \
       puptrainer-api > locked.log 2>&1 &
     locked=$!
     trap 'kill $api $locked 2>/dev/null || true' EXIT
     for _ in $(seq 1 60); do
-      curl --silent --fail http://127.0.0.1:8438/api/v1/health > /dev/null && break
+      curl --silent --fail http://127.0.0.1:9438/api/v1/health > /dev/null && break
       sleep 0.5
     done
 
-    if ! node $script --base http://127.0.0.1:8437 --worker puptrainer-worker \
-      --locked http://127.0.0.1:8438 --token e2e-secret; then
+    if ! node $script --base http://127.0.0.1:9437 --worker puptrainer-worker \
+      --locked http://127.0.0.1:9438 --token e2e-secret; then
       echo "--- api.log" >&2
       cat api.log >&2
       exit 1

@@ -20,8 +20,8 @@ backend runs from the source tree (`PYTHONPATH=backend/src`).
 process-compose up        # or: process-compose up -D, then attach / down
 ```
 
-That starts the API on `127.0.0.1:8437`, the worker, and Vite on
-<http://localhost:8436> (which proxies `/api` to the API). The data is the
+That starts the API on `127.0.0.1:9437`, the worker, and Vite on
+<http://localhost:9436> (which proxies `/api` to the API). The data is the
 same as in normal use: `~/.local/share/puptrainer`, snapshotted on start and
 before a migration.
 
@@ -63,9 +63,9 @@ By hand, against an API with an **empty** data directory:
 export PLAYWRIGHT_CORE=$(nix build nixpkgs#playwright-driver --no-link --print-out-paths)
 export PLAYWRIGHT_BROWSERS_PATH=$(nix build nixpkgs#playwright-driver.browsers --no-link --print-out-paths)
 (cd web && npm run build)
-PUPTRAINER_DATA_DIR=$(mktemp -d) PUPTRAINER_WEB_DIR=web/build PUPTRAINER_BIND=127.0.0.1:8438 \
+PUPTRAINER_DATA_DIR=$(mktemp -d) PUPTRAINER_WEB_DIR=web/build PUPTRAINER_BIND=127.0.0.1:9438 \
   python -m puptrainer.api &
-node web/scripts/e2e.mjs --base http://127.0.0.1:8438 --worker "python -m puptrainer.analysis.worker"
+node web/scripts/e2e.mjs --base http://127.0.0.1:9438 --worker "python -m puptrainer.analysis.worker"
 ```
 
 ## The README's screenshots
@@ -78,7 +78,7 @@ end-to-end run needs, and an API with an **empty** data directory; it
 refuses one that already holds takes:
 
 ```sh
-node web/scripts/screenshots.mjs --base http://127.0.0.1:8438 \
+node web/scripts/screenshots.mjs --base http://127.0.0.1:9438 \
   --worker "python -m puptrainer.analysis.worker" --out docs/assets/images
 ```
 

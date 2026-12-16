@@ -4,7 +4,7 @@
 // EMPTY with those takes, has them analysed, and photographs the pages in a
 // headless Chromium whose microphone is one of the synthetic voices.
 //
-//   node web/scripts/screenshots.mjs --base http://127.0.0.1:8438 \
+//   node web/scripts/screenshots.mjs --base http://127.0.0.1:9438 \
 //     --worker "puptrainer-worker" --out docs/assets/images
 //
 // It refuses an API that already holds takes, so it cannot land in a real
@@ -20,7 +20,7 @@ import { parseArgs } from 'node:util';
 
 const { values: args } = parseArgs({
 	options: {
-		base: { type: 'string', default: 'http://127.0.0.1:8438' },
+		base: { type: 'string', default: 'http://127.0.0.1:9438' },
 		worker: { type: 'string' },
 		out: { type: 'string', default: 'docs/assets/images' }
 	}

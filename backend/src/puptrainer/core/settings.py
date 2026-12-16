@@ -39,8 +39,8 @@ class Settings(BaseSettings):
     data_dir: Path = Field(default_factory=default_data_dir)
     content_dir: Path = Path("content")
     web_dir: Path | None = None
-    bind: str = "127.0.0.1:8437"
-    api_url: str = "http://127.0.0.1:8437"
+    bind: str = "127.0.0.1:9437"
+    api_url: str = "http://127.0.0.1:9437"
     job_timeout_s: float = 600.0
     poll_interval_s: float = 2.0
     token: str | None = None

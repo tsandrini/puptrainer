@@ -1,6 +1,6 @@
 # `process-compose up` in the dev shell: the API, the analysis worker and the
-# web app's dev server (http://localhost:8436, proxying /api to the API on
-# 127.0.0.1:8437). `process-compose up -D` keeps them running in the
+# web app's dev server (http://localhost:9436, proxying /api to the API on
+# 127.0.0.1:9437). `process-compose up -D` keeps them running in the
 # background, `process-compose attach` shows them, `process-compose down`
 # stops them.
 #
@@ -16,7 +16,7 @@ processes:
     command: python -m puptrainer.api
     readiness_probe:
       exec:
-        command: curl --silent --fail "http://${PUPTRAINER_BIND:-127.0.0.1:8437}/api/v1/health"
+        command: curl --silent --fail "http://${PUPTRAINER_BIND:-127.0.0.1:9437}/api/v1/health"
   worker:
     command: python -m puptrainer.analysis.worker
     depends_on:

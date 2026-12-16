@@ -15,7 +15,7 @@ in
 
     services.puptrainer = {
       enable = true;
-      bind = "0.0.0.0:8437";
+      bind = "0.0.0.0:9437";
       tokenFile = pkgs.writeText "puptrainer-token" token;
       openFirewall = true;
     };
@@ -30,18 +30,18 @@ in
   testScript = ''
     import json
 
-    api = "http://127.0.0.1:8437/api/v1"
+    api = "http://127.0.0.1:9437/api/v1"
     auth = "-H 'Authorization: Bearer ${token}'"
 
     machine.wait_for_unit("puptrainer-api.service")
     machine.wait_for_unit("puptrainer-worker.service")
-    machine.wait_for_open_port(8437)
+    machine.wait_for_open_port(9437)
 
     with subtest("the API is up and serves the web app"):
         health = json.loads(machine.succeed(f"curl -sf {api}/health"))
         assert health["status"] == "ok", health
-        machine.succeed("curl -sf http://127.0.0.1:8437/ | grep -q puptrainer")
-        machine.succeed("curl -sf http://127.0.0.1:8437/takes/anything | grep -q puptrainer")
+        machine.succeed("curl -sf http://127.0.0.1:9437/ | grep -q puptrainer")
+        machine.succeed("curl -sf http://127.0.0.1:9437/takes/anything | grep -q puptrainer")
 
     with subtest("nothing is served without the token"):
         machine.succeed(f"test $(curl -s -o /dev/null -w '%{{http_code}}' {api}/takes) = 401")
@@ -84,7 +84,7 @@ in
         machine.succeed("test $(stat -c %U /var/lib/puptrainer) = puptrainer")
         machine.succeed("ls /var/lib/puptrainer/audio/*/*.flac")
         machine.succeed("systemctl restart puptrainer-api.service")
-        machine.wait_for_open_port(8437)
+        machine.wait_for_open_port(9437)
         takes = json.loads(machine.succeed(f"curl -sf {auth} {api}/takes"))
         assert [t["id"] for t in takes] == [take["id"]], takes
 

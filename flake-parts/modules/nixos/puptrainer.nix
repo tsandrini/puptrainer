@@ -71,8 +71,8 @@ in
 
     bind = mkOption {
       type = types.str;
-      default = "127.0.0.1:8437";
-      example = "0.0.0.0:8437";
+      default = "127.0.0.1:9437";
+      example = "0.0.0.0:9437";
       description = ''
         `host:port` the API listens on. Anything but a loopback address
         needs {option}`services.puptrainer.tokenFile`.
